@@ -178,7 +178,20 @@ body[data-view=pc] main{grid-template-columns:minmax(0,1fr);max-width:560px;marg
 .barcode{height:70px;border-radius:6px;border:10px solid #fff;background:repeating-linear-gradient(90deg,#111 0 3px,#fff 3px 5px,#111 5px 6px,#fff 6px 11px,#111 11px 16px,#fff 16px 18px)}
 .floor.glass{background:linear-gradient(135deg,#cfe9fb,#a9d4f3)}.floor.glass button{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,#8d7a5acc,#8d7a5a33 60%,#0000 72%)}
 .notes button{width:92px;border:3px double #0005;color:#14202b}
-@media(prefers-reduced-motion:reduce){.chat p,.dots i{animation:none!important}.card>*,.stars span,.alert,.box.cat svg,#toast{animation:none!important}.scene *,.box{animation:none!important}}
+.monitor{border:8px solid #1d2233;border-radius:14px;overflow:hidden;background:#141c3d}
+#desk{min-height:390px;padding:8px;display:flex;flex-direction:column}
+.icons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 2px;align-content:start}
+.wrap button.icon{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:2px solid #0000;color:#fff;padding:6px 0;border-radius:8px;text-shadow:0 1px 3px #000c}
+.icon:hover{background:#ffffff26!important}.icon span{font-size:30px;line-height:1.15}.icon small{font-size:11px;line-height:1.2}
+.icon em{position:absolute;top:2px;right:12px;font-style:normal;background:var(--hot);color:#fff;border-radius:20px;padding:0 6px;font-size:11px}
+.win{background:var(--panel);color:var(--fg);border-radius:8px;box-shadow:0 8px 24px #0008;display:flex;flex-direction:column;min-width:0;animation:winopen .18s ease-out}
+@keyframes winopen{from{transform:scale(.85);opacity:0}}
+.wbar{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 4px 10px;background:var(--accent);color:var(--on-accent);border-radius:8px 8px 0 0;font-weight:800}
+.wrap .wbar button{padding:2px 10px;background:#d92d78;border:0;color:#fff}
+.win #pcBody{padding:10px}
+.taskbar{display:flex;gap:8px;align-items:center;background:#1d2233;color:#fff;padding:5px 8px;font-weight:700;font-size:13px}
+.wrap .taskbar button{padding:4px 10px;font-size:13px}.task{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tray em{font-style:normal;margin-right:8px;color:#ff8fc0}
+@media(prefers-reduced-motion:reduce){.win{animation:none}.chat p,.dots i{animation:none!important}.card>*,.stars span,.alert,.box.cat svg,#toast{animation:none!important}.scene *,.box{animation:none!important}}
 .pop{position:fixed;z-index:25;pointer-events:none;font:800 18px Unbounded,system-ui,sans-serif;color:var(--good);text-shadow:0 1px 0 var(--panel),0 0 6px var(--panel);transform:translateX(-50%);animation:pop .9s ease-out forwards;white-space:nowrap}
 .pop.bad{color:var(--hot)}
 @keyframes pop{from{margin-top:0;opacity:1}to{margin-top:-60px;opacity:0}}
@@ -675,17 +688,9 @@ function explain(c,k){
   c.newbie=null;c.stage='find';c.reply='«Ой, получилось! Вот код».';drawCounter();hud();
 }
 /* ===== компьютер: база, игры, видео, сайты ===== */
-let pcTab='db',pcTimer=null,pcKey=null,watched={};
+let pcTab='',pcTimer=null,pcKey=null,watched={};
 function stopPC(){clearInterval(pcTimer);pcTimer=null;pcKey=null;}
 const running=()=>phase==='shift'&&view==='pc'&&!paused&&!document.hidden;
-function drawPC(){
-  stopPC();
-  const tabs=[['db','База'],['games','Игры'],['video','Видео'],['web','Сайты'],['apps','Ещё']];
-  $('pc').innerHTML=`<div id="pcbar"><button id="pcBack">← К стойке</button><span id="who2"></span></div><div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${pcTab===t[0]}" class="${pcTab===t[0]?'':'ghost'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div><div id="pcBody"></div>`;
-  $('pcBack').onclick=()=>go('hall');
-  $('pc').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{pcTab=b.dataset.tab;drawPC();});
-  ({db:tabDB,games:tabGames,video:tabVideo,web:tabWeb,apps:tabApps})[pcTab]($('pcBody'));setWall();badge();tickWho();
-}
 function tabDB(el){
   el.innerHTML=`<input id="dbq" type="search" placeholder="Фамилия, товар или код" autocomplete="off" aria-label="Поиск по базе"><div id="rows"></div>`;
   $('dbq').oninput=drawRows;drawRows();
@@ -694,7 +699,7 @@ function menuList(el,items){
   el.innerHTML=`<div class="perks">${items.map((x,i)=>`<button class="ghost" data-m="${i}">${x[0]}<small>${x[1]}</small></button>`).join('')}</div>`;
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{stopPC();items[+b.dataset.m][2](el);});
 }
-function backTo(el,fn){const b=document.createElement('button');b.className='ghost';b.textContent='Закрыть';b.onclick=()=>{stopPC();fn(el);};el.append(b);}
+function backTo(el,fn){if(fn===tabGames||fn===tabApps)return;const b=document.createElement('button');b.className='ghost';b.textContent='← Назад';b.onclick=()=>{stopPC();fn(el);};el.append(b);}
 function tabGames(el){
   menuList(el,[['Змейка','Собирай коробки и не врезайся',snake],['Крестики-нолики','Против компьютера',ttt],['Найди пару','Запоминай, где что лежит',pairs],['2048','Складывай одинаковые числа',g2048],['Сапёр','Осторожно, мины',mines],['Ловец посылок','Лови коробки, не лови кирпичи',catcher]]);
 }
@@ -937,11 +942,10 @@ let typing={};
 const book=n=>{S.chats=S.chats||{};return S.chats[n]||(S.chats[n]={log:[],node:null,unread:0,seen:[]});};
 const unread=()=>Object.keys(PEOPLE).reduce((a,n)=>a+(S.chats?.[n]?.unread||0),0);
 const openChat=()=>view==='pc'&&phase==='shift'?document.querySelector('[data-chat]')?.dataset.chat:null;
-function badge(){const b=$('pc').querySelector('[data-tab=apps]');if(b){const n=unread();b.textContent=n?`Ещё (${n})`:'Ещё';}}
 function refreshChat(n){
   badge();
   if(openChat()===n)drawChat($('pcBody'),n);
-  else if(view==='pc'&&$('pc').querySelector('[data-chatlist]'))chat($('pcBody'));
+  else if(view==='pc'&&pcTab==='chat'&&$('pc').querySelector('[data-chatlist]'))chat($('pcBody'));
 }
 function receive(n,id){
   const node=NODES[id],c=book(n),career=S;let k=0;typing[n]=true;c.node=null;
@@ -1008,7 +1012,7 @@ const WALLS=[['Без обоев',''],['Море','#2f8fd0'],['Лес','#2f9e6a'
 function walls(el){
   menuList(el,WALLS.map(w=>[w[0],w[1]===(S.wall||'')?'Сейчас стоят':'Поставить',el=>{S.wall=w[1];setWall();walls(el);}]));backTo(el,tabApps);
 }
-function setWall(){$('pc').style.background=S.wall?`color-mix(in srgb,var(--panel) 72%,${S.wall})`:'';}
+function setWall(){const d=$('desk');if(d)d.style.background=`linear-gradient(160deg,${S.wall||'#3b62c4'},#141c3d)`;}
 function tabApps(el){
   menuList(el,[['Заметки','Записать код или напоминание',notes],['Калькулятор','Пригодится для математика',calc],['Мессенджер','Начальник, напарница, дом',chat],['Доставка еды','Вернуть силы за деньги',food],['Радио','Играет, пока работаешь',radio],['Рисовалка','Порисовать в тишине',paint],['Моя статистика','Как идут дела',statsApp],['Обои','Украсить рабочий стол',walls]]);
 }
@@ -1059,7 +1063,7 @@ function idle(){
 /* ===== насыщенное утро ===== */
 let mods={plan:'',drain:1,energy:100},mTimer=null;
 function morningRest(){
-  mods={plan:'',drain:1,energy:100};
+  mods={plan:'',drain:1,energy:S.sleep||100};
   const q=[planTask,coffeeTask,floatTask,windowTask,sealTask,scanTask];
   const next=()=>{clearInterval(mTimer);const f=q.shift();if(f)f(next);else{$('screen').hidden=true;toast('Всё готово. Принимай коробки');}};next();
 }
@@ -1084,7 +1088,7 @@ function timing(label,onStop){
 function coffeeTask(next){
   const t=timing('Наливаем кофе',ok=>{
     if(ok){mods.drain=.7;$('res').textContent='Идеальный кофе: силы тратятся медленнее.';beep(900,.15);}
-    else{mods.energy=80;$('res').textContent='Кофе убежал. Начинаешь день сонным.';beep(150,.25);}
+    else{mods.energy=Math.max(20,mods.energy-20);$('res').textContent='Кофе убежал. Начинаешь день сонным.';beep(150,.25);}
     setTimeout(next,1100);});
   screen(`<h2>08:40. Утренний кофе</h2><p>Останови кофемашину, когда бегунок в зелёной зоне.</p><div class="cup">☕</div>${t.html}<button id="stop">Стоп</button><p id="res" role="status"></p>`);
   t.start($('stop'));
@@ -1114,6 +1118,111 @@ function scanTask(next){
     t.start($('stop'));
   };
   round();
+}
+/* ===== рабочий стол ===== */
+const APPS={
+ db:['🗄️','База заказов',el=>tabDB(el)],chat:['💬','Мессенджер',el=>chat(el)],web:['🌐','Браузер',el=>tabWeb(el)],video:['🎬','Видео',el=>tabVideo(el)],
+ notes:['📝','Заметки',el=>notes(el)],calc:['🧮','Калькулятор',el=>calc(el)],radio:['📻','Радио',el=>radio(el)],food:['🍜','Доставка',el=>food(el)],
+ snake:['🐍','Змейка',el=>snake(el)],g2048:['🔢','2048',el=>g2048(el)],mines:['💣','Сапёр',el=>mines(el)],catcher:['📦','Ловец',el=>catcher(el)],
+ ttt:['❌','Крестики',el=>ttt(el)],pairs:['🃏','Пары',el=>pairs(el)],paint:['🎨','Рисовалка',el=>paint(el)],stats:['📊','Статистика',el=>statsApp(el)],walls:['🖼️','Обои',el=>walls(el)]};
+function drawPC(){
+  stopPC();
+  const a=APPS[pcTab];
+  $('pc').innerHTML=`<div id="pcbar"><button id="pcBack">← К стойке</button><span id="who2"></span></div>
+  <div class="monitor"><div id="desk">${a?`<div class="win"><div class="wbar"><span>${a[0]} ${a[1]}</span><button id="wclose" aria-label="Закрыть окно">✕</button></div><div id="pcBody"></div></div>`
+    :`<div class="icons">${Object.entries(APPS).map(([k,v])=>`<button class="icon" data-app="${k}"><span aria-hidden="true">${v[0]}</span><small>${v[1]}</small></button>`).join('')}</div>`}</div>
+  <div class="taskbar"><button id="start">⊞ Пуск</button><span class="task">${a?`${a[0]} ${a[1]}`:''}</span><span id="tray">${musicName?'🎵 ':''}<time id="pcTime">${clock()}</time></span></div></div>`;
+  $('pcBack').onclick=()=>go('hall');
+  const open=id=>{pcTab=id;beep(880,.03);drawPC();};
+  $('pc').querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>open(b.dataset.app));
+  $('start').onclick=()=>open('');if($('wclose'))$('wclose').onclick=()=>open('');
+  setWall();if(a)a[2]($('pcBody'));badge();tickWho();
+}
+function badge(){
+  const n=unread(),i=$('pc').querySelector('[data-app=chat]');
+  if(i){let e=i.querySelector('em');if(n){if(!e){e=document.createElement('em');i.append(e);}e.textContent=n;}else e?.remove();}
+  const t=$('tray');if(t){let e=t.querySelector('em');if(n){if(!e){e=document.createElement('em');t.prepend(e);}e.textContent='💬'+n;}else e?.remove();}
+}
+/* ===== жизнь после работы ===== */
+const home=()=>S.home||(S.home={mood:60,items:{},food:[]});
+const FURN=[['rug','Ковёр',1200],['sofa','Диван',4500],['tv','Телевизор',6000],['plant','Пальма',900],['lamp','Торшер',1500],['poster','Картина',700],['console','Приставка',5500],['bed','Большая кровать',8000],['catbed','Лежанка для домашнего кота',1100],['cat','Свой котёнок',3000]];
+const SHOPF=[['dumpl','Пельмени',220,12],['veg','Овощи для салата',180,10],['noodle','Лапша быстрого приготовления',60,3],['steak','Стейк',550,20],['cake','Тортик',420,18],['kef','Кефир',90,5]];
+const mood=n=>{const h=home();h.mood=Math.max(0,Math.min(100,h.mood+n));};
+function roomSVG(night){
+  const it=home().items;let g=`<rect width="360" height="190" fill="#f1e2cf"/><rect y="140" width="360" height="50" fill="#b98a5c"/><rect x="24" y="20" width="84" height="62" rx="4" fill="${night?'#141d45':'#f6a45c'}" stroke="#fff" stroke-width="5"/>${night?'<circle cx="88" cy="38" r="9" fill="#fdf2b0"/><circle cx="46" cy="44" r="1.5" fill="#fff"/><circle cx="60" cy="30" r="1.2" fill="#fff"/>':'<circle cx="66" cy="72" r="16" fill="#ffd23f"/>'}<path d="M66 20v62" stroke="#fff" stroke-width="3"/>`;
+  if(it.rug)g+=`<ellipse cx="180" cy="168" rx="92" ry="16" fill="#c2483d"/><ellipse cx="180" cy="168" rx="66" ry="10" fill="#e9b44c"/>`;
+  if(it.poster)g+=`<rect x="132" y="22" width="54" height="40" fill="#7cc4e8" stroke="#8a5a2c" stroke-width="4"/><path d="M134 60l18-22 12 14 8-8 12 16z" fill="#2f8f58"/>`;
+  g+=it.sofa?`<rect x="118" y="100" width="124" height="34" rx="10" fill="#3f6fe0"/><rect x="112" y="120" width="136" height="30" rx="9" fill="#5a86ee"/><rect x="108" y="108" width="16" height="42" rx="7" fill="#3f6fe0"/><rect x="236" y="108" width="16" height="42" rx="7" fill="#3f6fe0"/>`:`<rect x="150" y="126" width="56" height="10" rx="3" fill="#8a5a2c"/><path d="M156 136v18M200 136v18M152 100v26" stroke="#8a5a2c" stroke-width="5"/>`;
+  if(it.tv)g+=`<rect x="262" y="78" width="78" height="48" rx="3" fill="#1d2233"/><rect class="bulb" x="267" y="83" width="68" height="38" fill="#6f97ff"/><rect x="258" y="130" width="86" height="14" fill="#8a5a2c"/>`;
+  if(it.console)g+=`<rect x="286" y="124" width="30" height="7" rx="2" fill="#eef1fb"/>`;
+  if(it.lamp)g+=`<path d="M118 152V60" stroke="#555" stroke-width="3"/><path d="M104 62l6-24h16l6 24z" fill="#ffd23f"/>`;
+  if(it.plant)g+=`<path d="M22 140h26l-4 28H26z" fill="#b45f3c"/><g stroke="#2f8f58" stroke-width="7" fill="none" stroke-linecap="round"><path d="M35 140q-2-30-22-38M35 140q2-42 20-48M35 140V96"/></g>`;
+  if(it.bed)g+=`<rect x="44" y="118" width="62" height="30" rx="5" fill="#e0567a"/><rect x="40" y="104" width="10" height="56" fill="#8a5a2c"/><rect x="52" y="110" width="20" height="12" rx="5" fill="#fff"/>`;
+  if(it.catbed)g+=`<ellipse cx="318" cy="170" rx="26" ry="10" fill="#7a5cc7"/>`;
+  if(it.cat)g+=catSVG().replace('<svg ','<svg x="294" y="142" ');
+  g+=person({skin:'#eab48c',hair:'#5a3a24',shirt:'#48606e',style:0,id:'me'},180,148,.75,'idle');
+  return `<svg class="scene" viewBox="0 0 360 190" role="img" aria-label="Твоя квартира">${g}</svg>`;
+}
+function goHome(){
+  stopMusic();home().food=[];
+  const next=()=>roadTask(()=>storeTask(()=>eveningTask(()=>sleepTask(startDay))));next();
+}
+function roadTask(next){
+  screen(`<h2>21:20. Дорога домой</h2><p>Смена позади. Как поедешь?</p><div class="perks">
+  <button class="ghost" data-r="0">🚶 Пешком<small>Бесплатно, можно что-то найти по пути</small></button>
+  <button class="ghost" data-r="60">🚌 Автобус · 60 ₽<small>Спокойно и недолго</small></button>
+  <button class="ghost" data-r="300">🚕 Такси · 300 ₽<small>Настроение лучше</small></button></div>`);
+  $('screen').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{
+    const c=+b.dataset.r;if(c>S.money)return toast('Не хватает денег');S.money-=c;let t;
+    if(c===0){t=pick([['Нашёл на тротуаре 100 ₽.',100,3],['Попал под дождь и промок.',0,-10],['Встретил соседскую собаку. Погладил.',0,10],['Красивый закат. Постоял, посмотрел.',0,8]]);S.money+=t[1];mood(t[2]);t=t[0];}
+    else if(c===60){t=pick(['Занял место у окна.','Бабушка в автобусе спросила, где её посылка. Ты сделал вид, что спишь.','Доехал без приключений.']);mood(2);}
+    else{t=pick(['Таксист рассказал всю свою жизнь.','Играла любимая песня.','Мягкое сиденье. Чуть не уснул.']);mood(10);}
+    hud();screen(`<h2>По дороге</h2><p>${t}</p><button id="n">Зайти в магазин</button>`);$('n').onclick=next;
+  });
+}
+function storeTask(next){
+  const h=home();
+  const draw=()=>{
+    screen(`<h2>21:40. Магазин у дома</h2><p>В кошельке <b>${S.money} ₽</b>. Возьми что-нибудь на ужин.</p><div class="perks">${SHOPF.map((f,i)=>`<button class="ghost" data-f="${i}" ${S.money<f[2]?'disabled':''}>${f[1]} · ${f[2]} ₽${h.food.includes(i)?' ✓ в пакете':''}</button>`).join('')}</div><button id="n">На кассу и домой</button>`);
+    $('screen').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const i=+b.dataset.f;if(h.food.includes(i))return;S.money-=SHOPF[i][2];h.food.push(i);beep(700);hud();draw();});
+    $('n').onclick=next;
+  };
+  draw();
+}
+function eveningTask(next){
+  const h=home();let slots=3,done={},msg='Можно успеть три дела.';
+  const ACT=[
+   ['eat','🍳 Приготовить ужин',()=>{if(!h.food.length){mood(-8);return 'В холодильнике пусто. Ты посмотрел на лампочку и закрыл дверцу.';}const v=h.food.reduce((a,i)=>a+SHOPF[i][3],0);mood(Math.min(30,v));return `Ужин: ${h.food.map(i=>SHOPF[i][1].toLowerCase()).join(', ')}. Вкусно.`;}],
+   ['shower','🚿 Горячий душ',()=>{mood(8);return 'Смыл с себя запах картона.';}],
+   ['mom','📞 Позвонить маме',()=>{mood(10);return pick(['Мама рада. Спросила про шапку.','Мама рассказала про соседей. Все.','Мама сказала, что гордится.']);}],
+   ['show',h.items.tv?'📺 Сериал на большом экране':'📱 Сериал с телефона',()=>{mood(h.items.tv?16:7);return 'Ещё одна серия. И ещё половинка.';}],
+   ['game','🎮 Поиграть',()=>{mood(h.items.console?18:6);return h.items.console?'Прошёл уровень, который не давался неделю.':'Поиграл в телефоне, пока не села батарея.';}],
+   ['sofa','🛋 Просто полежать',()=>{mood(h.items.sofa?14:5);return h.items.sofa?'Диван обнял и не отпускал.':'На табуретке особо не полежишь.';}]];
+  if(h.items.cat)ACT.push(['cat','🐱 Поиграть с котёнком',()=>{mood(20);return 'Котёнок победил шнурок. Ты счастлив.';}]);
+  const draw=()=>{
+    screen(`<h2>22:00. Дома</h2>${roomSVG(true)}<div class="meter"><span>Настроение</span><div><i style="width:${h.mood}%;background:var(--hot)"></i></div></div><p role="status">${msg} ${slots?`Осталось дел: ${slots}.`:'Пора закругляться.'}</p>
+    <div class="chores">${ACT.map((a,i)=>`<button class="ghost" data-a="${i}" ${done[a[0]]||!slots?'disabled':''}>${a[1]}</button>`).join('')}</div>
+    <button class="ghost" id="furn">🛒 Купить что-то домой</button><button id="n">Ложиться спать</button>`);
+    $('screen').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=ACT[+b.dataset.a];slots--;done[a[0]]=1;msg=a[2]();beep(800);const y=$('screen').scrollTop;draw();$('screen').scrollTop=y;});
+    $('furn').onclick=shop;$('n').onclick=next;
+  };
+  const shop=()=>{
+    screen(`<h2>Заказ для квартиры</h2>${roomSVG(true)}<p>В кошельке <b>${S.money} ₽</b>. Привезут мгновенно: у тебя же связи в пункте выдачи.</p><div class="perks">${FURN.map(f=>`<button class="ghost" data-b="${f[0]}" ${h.items[f[0]]||S.money<f[2]?'disabled':''}>${f[1]} · ${h.items[f[0]]?'уже дома':f[2]+' ₽'}</button>`).join('')}</div><button id="back">Назад в комнату</button>`);
+    $('screen').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const f=FURN.find(x=>x[0]===b.dataset.b);S.money-=f[2];h.items[f[0]]=1;mood(8);beep(1000,.15);confetti(20);if(f[0]==='cat'&&!ACT.some(a=>a[0]==='cat'))ACT.push(['cat','🐱 Поиграть с котёнком',()=>{mood(20);return 'Котёнок победил шнурок. Ты счастлив.';}]);hud();shop();});
+    $('back').onclick=draw;
+  };
+  draw();
+}
+function sleepTask(next){
+  const h=home(),bonus=h.items.bed?10:0;
+  screen(`<h2>Когда спать?</h2>${roomSVG(true)}<div class="perks">
+  <button class="ghost" data-s="100" data-m="0">🌙 В 22:30<small>Проснёшься бодрым</small></button>
+  <button class="ghost" data-s="85" data-m="8">📱 В 00:30, полистав ленту<small>Чуть сонный, зато доволен</small></button>
+  <button class="ghost" data-s="60" data-m="15">🦉 В 03:00<small>Отличная ночь, тяжёлое утро</small></button></div>`);
+  $('screen').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
+    S.sleep=Math.min(100,+b.dataset.s+bonus);mood(+b.dataset.m-10);store({S,shelf});
+    const m=h.mood;screen(`<h2>07:30. Доброе утро</h2>${roomSVG(false)}<p>Силы на старте: <b>${S.sleep}</b>. Настроение: <b>${m}</b>.${m>=70?' Ты улыбаешься, и клиенты будут терпеливее.':m<30?' Всё раздражает, и клиенты это чувствуют.':''}</p><button id="n">Ехать на работу</button>`);$('n').onclick=next;
+  });
 }
 function bigBox(p){
   return `<div class="bigbox${p.damaged?' dent':''}" role="img" aria-label="Коробка ${p.code}${p.damaged?', мятая':''}${p.tag?', '+TAGS2[p.tag].full:''}"><span class="lbl"><small>${p.item}</small><b>${p.code}</b></span>${p.tag?`<span class="stamp">${TAGS2[p.tag].full}</span>`:''}</div>`;
@@ -1299,7 +1408,7 @@ function openShop(){
   phase='ready';drawRacks();hud();
   $('counter').innerHTML=`${scene(null)}<h2>Всё на полках</h2><p class="say"><b>${ev.name}.</b> ${ev.desc}</p><button id="open">Открыть пункт</button>`;
   $('open').onclick=()=>{
-    phase='shift';typing={};view='hall';pcTab='db';watched={};hands=[];handsFor=null;need=Math.max(4,Math.min(10,Math.round((6+perk('time')+(has('sign')?1:0))/ev.gap)));left=need;time=need*(GAP[0]+GAP[1])/2;total=time;fever=0;flow=Math.min(75,25*perk('warm'));inc=null;incAt=S.day>=2?time-30-rnd(40):-1;vasyaT=20;
+    phase='shift';typing={};view='hall';pcTab='';watched={};hands=[];handsFor=null;need=Math.max(4,Math.min(10,Math.round((6+perk('time')+(has('sign')?1:0))/ev.gap)));left=need;time=need*(GAP[0]+GAP[1])/2;total=time;fever=0;flow=Math.min(75,25*perk('warm'));inc=null;incAt=S.day>=2?time-30-rnd(40):-1;vasyaT=20;
     stat={msgIn:20,back:[],energy:mods.energy,lunch:0,err:0,given:0,pay:0,tips:0,fines:0,lost:0,tea:0,bestStreak:S.streak,reviews:[]};
     teas=(S.own.kettle?5:3)+2*perk('tea')+(mods.plan==='tea'?3:0);stat.cold=false;
     courierAt=S.day>=2?time*.55:-1;darkAt=S.day>=3&&chance(.6)?time*(.25+Math.random()*.5):-1;
@@ -1317,7 +1426,7 @@ function makeClient(){
   let t=chance(S.day<2?.25:.55)?pick(GUESTS):null;
   const roll=Math.random();
   let kind=t?t.id:S.day<2?'plain':roll<.08?'blog':roll<.16?'secret':roll<.27?'rowdy':roll<.38?'nocode':roll<.5?'scam':roll<.64?'two':'plain';
-  const max=Math.max(32,62-S.day*2)*ev.pat*(t?.pm||1)*(has('radio')?1.15:1)*(mods.plan==='calm'?1.2:1)*(1+.1*perk('pat'));
+  const max=Math.max(32,62-S.day*2)*ev.pat*(t?.pm||1)*(has('radio')?1.15:1)*(mods.plan==='calm'?1.2:1)*((S.home?.mood??60)>=70?1.1:(S.home?.mood??60)<30?.9:1)*(1+.1*perk('pat'));
   if(kind==='plain'&&chance(.15))kind='nocode';
   const rest=[...avail].sort(()=>Math.random()-.5);
   const parcels=rest.slice(0,t?.n||(kind==='two'?2:1));
@@ -1379,6 +1488,7 @@ function drawCounter(){
   tickUI();
 }
 function tickUI(){
+  if($('pcTime'))$('pcTime').textContent=clock();
   tickWho();
   drawFlow();
   if($('pat')&&cur){const k=Math.max(0,cur.pat/cur.max);$('pat').style.width=k*100+'%';$('pat').style.background=k>.5?'var(--good)':k>.25?'var(--warn)':'var(--hot)';}
@@ -1518,10 +1628,10 @@ function showSummary(){
   <p>Выдано заказов: <b>${stat.given}</b>. Ушли без заказа: <b>${stat.lost}</b>.<br>Оклад ${salary} ₽, выдачи и премии ${stat.pay} ₽, чаевые ${stat.tips} ₽, штрафы −${stat.fines} ₽.<br><b>За день: ${net} ₽.</b>${rent?`<br>Квартплата и еда за пять дней: −${rent} ₽.`:''}<br>Должность: ${RANKS[rankI()][1]}.</p>
   <div><b>Отзывы за день</b><ul>${rv.slice(-3).map(x=>`<li>${x}</li>`).join('')}</ul></div>
   <div id="perks" class="perks"></div>
-  <button id="next">Следующая смена</button>
-  <b>Магазин</b><div id="shop" style="display:flex;flex-direction:column;gap:8px"></div>${achLine()}<p class="foot">Рекорд: ${b} смен. Прогресс сохраняется на этом устройстве.</p>`);
+  <button id="next">Идти домой →</button>
+  <b>Магазин пункта</b><div id="shop" style="display:flex;flex-direction:column;gap:8px"></div>${achLine()}<p class="foot">Рекорд: ${b} смен. Прогресс сохраняется на этом устройстве.</p>`);
   drawShop();drawPerks();if(stars===3)confetti(70);
-  $('next').onclick=startDay;
+  $('next').onclick=goHome;
 }
 function drawShop(){
   $('shop').innerHTML=[...SHOP,...SHOP2].sort((a,b)=>!!S.own[a.id]-!!S.own[b.id]||a.cost-b.cost).map(u=>`<div class="shop"><span><b>${u.name}</b><small>${u.desc}</small></span><button data-id="${u.id}" ${S.own[u.id]||S.money<u.cost?'disabled':''}>${S.own[u.id]?'Куплено':u.cost+' ₽'}</button></div>`).join('');
@@ -1544,6 +1654,7 @@ function menu(){
   <li>Полный день: открытие, мешок с фурой, расстановка, смена, касса, инвентаризация, закрытие.</li>
   <li>Следи за силами и вовремя перекусывай. Возвраты осматривай.</li>
   <li>В тишину убирай зал, раскладывай накладные и заботься о коте Сухаре.</li>
+  <li>После смены поезжай домой: магазин, квартира и сон влияют на следующий день.</li>
   <li>Пока тихо, садись за компьютер: игры, видео, сайты. Досмотренное видео возвращает силы.</li>
   <li>Клиенты заходят раз в 1–4 минуты. Без кода ищи заказ в компьютере, а растерянным объясняй, что делать.</li>
   <li>Поздоровайся с клиентом, запомни код, сходи на склад, возьми коробку, вернись и отдай.</li>

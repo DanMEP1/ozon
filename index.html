@@ -85,6 +85,13 @@ body.fever .panel{border-color:var(--hot);box-shadow:0 0 18px color-mix(in srgb,
 .run{animation:run 1.2s ease-in-out infinite alternate}@keyframes run{from{transform:translateX(-30px)}to{transform:translateX(120px)}}
 .fly{animation:fly 1s ease-in-out infinite alternate}@keyframes fly{to{transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){.tintp,.ring,.spark,.bird,.run,.fly{animation:none}}
+#mini{position:fixed;inset:0;z-index:25;background:#0b102acc;display:flex;overflow:auto;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#mini .card{margin:auto;width:100%;max-width:420px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;flex:none;box-shadow:0 16px 48px #0006}#mini h2,#mini p{margin:0}#mBox{display:flex;flex-direction:column;gap:10px}
+.mfield{position:relative;height:250px;border-radius:12px;background:var(--rack);border:1px solid var(--line);overflow:hidden}.mfield>*{position:absolute;font-size:28px;line-height:1}.mfield button{background:none;border:0;padding:6px;cursor:pointer}
+.mbar{position:relative;height:30px;border-radius:15px;background:var(--rack);border:2px solid var(--line);overflow:hidden}.mbar em{position:absolute;top:0;bottom:0;width:22%;background:var(--good)}.mbar i{position:absolute;top:0;bottom:0;width:4px;background:var(--fg)}.mbar i.fill{left:0;background:var(--accent)}
+.mrow{display:flex;gap:8px}#mini .mrow button{flex:1;padding:18px 4px;font-size:17px}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mgrid.five{grid-template-columns:repeat(5,1fr)}.mgrid.two{grid-template-columns:1fr 1fr}#mini .mgrid button{padding:0;height:58px;font-size:24px}#mini .mgrid button.lit{background:var(--accent);transform:scale(1.06)}
+.mbig{font-size:64px;text-align:center;line-height:1.1;margin:0}
 .hearts{color:var(--hot);letter-spacing:2px;white-space:nowrap}
 .bignum{font-size:56px;font-weight:800;text-align:center;letter-spacing:6px;font-variant-numeric:tabular-nums}
 #range{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#range button{height:76px;font-size:34px;padding:0}
@@ -1647,6 +1654,85 @@ function startIncident(){
   if(d.quiz){const x=12+rnd(30),y=12+rnd(30),n=x+y;inc.answer=n;inc.q=`${x} + ${y}`;inc.opts=[n-2,n,n+1].sort(()=>Math.random()-.5);}
   beep(440,.2);drawAlerts();
 }
+/* --- мини-игры на происшествия: пока играешь, смена стоит --- */
+let miniG=null;
+function mini(title,hint,sec,build,done){
+  if(miniG)return;paused=true;
+  const el=document.createElement('div');el.id='mini';
+  el.innerHTML=`<div class="card"><h2>${title}</h2><p>${hint}</p><div class="meter"><span>Время</span><div><i id="mT" style="width:100%"></i></div></div><div id="mBox"></div><button class="ghost" id="mX">Позже</button></div>`;
+  document.body.append(el);
+  const g=miniG={timers:[],left:sec,
+    every(ms,f){this.timers.push(setInterval(()=>{if(miniG===g&&!document.hidden)f();},ms));},
+    after(ms,f){this.timers.push(setTimeout(()=>{if(miniG===g)f();},ms));},
+    end(win){
+      if(miniG!==g)return;g.timers.forEach(clearInterval);miniG=null;el.remove();paused=false;
+      if(win===null)return;beep(win?900:150,.2);if(win)confetti(18);done(win);
+    }};
+  $('mX').onclick=()=>g.end(null);
+  g.every(100,()=>{g.left-=.1;$('mT').style.width=Math.max(0,g.left/sec*100)+'%';if(g.left<=0)g.end(false);});
+  build($('mBox'),g);
+}
+const btns=(list,attr='i')=>list.map((t,i)=>`<button class="ghost" data-${attr}="${i}">${t}</button>`).join('');
+const spot=()=>[4+rnd(80),4+rnd(72)];
+const field=(box,html='')=>{box.innerHTML=`<div class="mfield">${html}</div>`;return box.firstChild;};
+function putAt(el,[x,y]){el.style.left=x+'%';el.style.top=y+'%';}
+const MINI={
+ puddle:{t:'Лужа у входа',h:'Вытри все капли.',sec:10,play(box,g){
+   const f=field(box);let left=12;
+   for(let i=0;i<12;i++){const b=document.createElement('button');b.textContent='💧';b.setAttribute('aria-label','Капля');putAt(b,spot());b.onclick=()=>{b.remove();beep(500+rnd(400),.04);if(!--left)g.end(true);};f.append(b);}}},
+ pigeon:{t:'Голубь в зале',h:'Поймай его пять раз.',sec:14,play(box,g){
+   const f=field(box,'<button aria-label="Голубь">🐦</button>'),b=f.firstChild;let n=0;
+   const jump=()=>putAt(b,spot());jump();g.every(750,jump);
+   b.onclick=()=>{beep(700+n*90,.06);if(++n>=5)return g.end(true);jump();};}},
+ door:{t:'Заело дверь',h:'Дёргай, когда бегунок в зелёной зоне. Нужно три раза.',sec:15,play(box,g){
+   box.innerHTML='<div class="mbar"><em></em><i></i></div><p class="gs" id="mN">0 из 3</p><button id="mB">Дёрнуть!</button>';
+   const i=box.querySelector('i'),em=box.querySelector('em');let x=0,d=1,n=0,z=40;
+   const zone=()=>{z=10+rnd(60);em.style.left=z+'%';};zone();
+   g.every(30,()=>{x+=d*3;if(x>=98||x<=0)d=-d;i.style.left=x+'%';});
+   $('mB').onclick=()=>{if(x>=z-2&&x<=z+22){n++;beep(600+n*150,.1);$('mN').textContent=n+' из 3';if(n>=3)return g.end(true);zone();}else{beep(150,.15);g.left-=1.5;}};}},
+ printer:{t:'Принтер зажевал ленту',h:'Тяни по очереди: влево, вправо, влево…',sec:10,play(box,g){
+   box.innerHTML=`<div class="mbar"><i class="fill"></i></div><div class="mrow">${btns(['◀ Тянуть','Тянуть ▶'])}</div>`;
+   const bar=box.querySelector('i');let n=0,last=-1;bar.style.width='0';
+   box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const k=+b.dataset.i;if(k===last){n=Math.max(0,n-2);beep(150,.1);}else{n++;beep(400+n*40,.04);}last=k;bar.style.width=n/14*100+'%';if(n>=14)g.end(true);});}},
+ trash:{t:'Гора упаковки',h:'Разложи по бакам: картон отдельно, остальное в мусор.',sec:15,play(box,g){
+   box.innerHTML=`<p class="mbig" id="mI"></p><p class="gs" id="mN">0 из 8</p><div class="mrow">${btns(['📦 Картон','🗑 Мусор'])}</div>`;
+   const C=['📦','🧻','📰','🗃️'],M=['🍌','🥤','🍬','🍕','🧦'];let n=0,isC;
+   const next=()=>{isC=chance(.5);$('mI').textContent=pick(isC?C:M);};next();
+   box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{if((+b.dataset.i===0)===isC){n++;beep(500+n*60,.05);}else{n=Math.max(0,n-1);beep(150,.15);}$('mN').textContent=n+' из 8';if(n>=8)return g.end(true);next();});}},
+ nobags:{t:'Кончились пакеты',h:'Найди на полке пачку пакетов 🛍. Три раза.',sec:16,play(box,g){
+   let n=0;const draw=()=>{const at=rnd(20);box.innerHTML=`<div class="mgrid five">${btns(Array.from({length:20},(_,i)=>i===at?'🛍':pick(['📦','🧻','📜','🧽','🧴','🛒'])))}</div>`;
+     box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{if(+b.dataset.i!==at){g.left-=2;beep(150,.15);return;}beep(700+n*120,.08);if(++n>=3)return g.end(true);draw();});};draw();}},
+ pizza:{t:'Пицца для очереди',h:'Дай по куску голодным 🙋, пока не передумали. Нужно шесть.',sec:16,play(box,g){
+   box.innerHTML=`<div class="mgrid">${btns(Array(9).fill('🙂'))}</div><p class="gs" id="mN">0 из 6</p>`;
+   const c=[...box.querySelectorAll('[data-i]')];let n=0;
+   const move=()=>{c.forEach(x=>x.textContent='🙂');pick(c).textContent='🙋';};move();g.every(950,move);
+   c.forEach(b=>b.onclick=()=>{if(b.textContent!=='🙋')return;b.textContent='🍕';n++;beep(600+n*80,.06);$('mN').textContent=n+' из 6';if(n>=6)g.end(true);});}},
+ boss:{t:'Звонит начальник',h:'Три вопроса. Отвечай так, чтобы он остался доволен.',sec:22,play(box,g){
+   const Q=shuffle([['«Почему на полу коробки?»','Уже расставляю','Это инсталляция','Какие коробки?'],['«Клиент ждал десять минут!»','Извинюсь и ускорюсь','Пусть не ходит','Всего десять?'],['«Ты там не спишь?»','Бодр и на посту','А можно?','Только одним глазом'],['«Как рейтинг?»','Слежу, поднимаем','Какой рейтинг?','Лучше не смотреть'],['«Кот опять на коробках?»','Сейчас сниму','Он тут главный','Это не кот']]).slice(0,3);
+   let n=0;const ask=()=>{const q=Q[n],o=shuffle([1,2,3]);box.innerHTML=`<p class="say">${q[0]}</p><div class="perks">${o.map(k=>`<button class="ghost" data-k="${k}">${q[k]}</button>`).join('')}</div>`;
+     box.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(b.dataset.k!=='1')return g.end(false);beep(800,.06);if(++n>=3)return g.end(true);ask();});};ask();}},
+ audit:{t:'Ревизия на бегу',h:'Посчитай коробки, пока их видно.',sec:14,play(box,g){
+   const n=8+rnd(8),f=field(box),cells=shuffle(Array.from({length:30},(_,i)=>i)).slice(0,n);
+   cells.forEach(k=>{const s=document.createElement('span');s.textContent='📦';putAt(s,[3+(k%6)*16,4+Math.floor(k/6)*18]);f.append(s);});
+   g.after(3500,()=>{box.innerHTML=`<p class="say">Сколько было коробок?</p><div class="mgrid two">${btns(shuffle([n,n-1,n+1,n+2]))}</div>`;
+     box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>g.end(+b.textContent===n));});}},
+ fuses:{t:'Выбило пробки',h:'Запомни порядок, в котором мигают тумблеры, и повтори.',sec:22,play(box,g){
+   const len=has('torch')?3:5;let seq=[],k=0,show=true;
+   box.innerHTML=`<div class="mgrid two">${btns(['🔴 1','🟡 2','🟢 3','🔵 4'])}</div><p class="gs" id="mN"></p>`;
+   const c=[...box.querySelectorAll('[data-i]')];
+   const run=()=>{show=true;k=0;$('mN').textContent='Смотри…';seq.forEach((v,i)=>{g.after(500+i*550,()=>{c[v].classList.add('lit');beep(330+v*130,.2);});g.after(850+i*550,()=>c[v].classList.remove('lit'));});g.after(500+seq.length*550,()=>{show=false;$('mN').textContent='Повторяй!';});};
+   seq=Array.from({length:len},()=>rnd(4));run();
+   c.forEach((b,i)=>b.onclick=()=>{if(show)return;beep(330+i*130,.1);if(seq[k]!==i){beep(150,.2);return run();}if(++k>=seq.length)g.end(true);});}},
+ reboot:{t:'Терминал завис',h:'Нажимай цифры по порядку, от 1 до 9.',sec:12,play(box,g){
+   const nums=shuffle([1,2,3,4,5,6,7,8,9]);let k=1;box.innerHTML=`<div class="mgrid">${btns(nums)}</div>`;
+   box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{if(+b.textContent!==k){g.left-=1.5;beep(150,.15);return;}b.disabled=true;beep(400+k*80,.05);if(++k>9)g.end(true);});}}
+};
+function playMini(id,done){const m=MINI[id];mini(m.t,m.h,m.sec,m.play,done);}
+function fixIncident(){
+  if(!inc)return;const cur0=inc;
+  if(!MINI[inc.d.id])return solveIncident(true);
+  playMini(inc.d.id,win=>{if(inc===cur0)solveIncident(win);});
+}
 function solveIncident(ok){
   const d=inc.d;inc=null;
   if(ok){
@@ -1739,15 +1825,14 @@ function drawAlerts(){
   const a=[];
   if(phase==='shift'&&!stat.nap&&!cur){
     if(courier.length)a.push(`<span>🚚 Курьер: поставь коробку ${courier[0].code} на место. Ещё <i id="cT"></i> с</span>`);
-    if(dark)a.push(`<span>💡 Выбило пробки</span><button id="fuse">Щёлкнуть (${dark})</button>`);
+    if(dark)a.push(`<span>💡 Выбило пробки</span><button id="fuse">К щитку</button>`);
     if(frozen)a.push(`<span>🖥 Терминал завис</span><button id="reboot">Перезагрузить</button>`);
-    if(inc)a.push(`<span>${inc.d.name}. ${inc.d.desc}${inc.q?` ${inc.q}`:''} (<i id="iT">${Math.ceil(inc.left)}</i> с)</span>`+(inc.d.quiz?`<span class="row">${inc.opts.map(n=>`<button data-n="${n}">${n}</button>`).join('')}</span>`:`<button id="fix">${inc.d.btn}${inc.hits>1?` (${inc.hits})`:''}</button>`));
+    if(inc)a.push(`<span>${inc.d.name}. ${inc.d.desc} (<i id="iT">${Math.ceil(inc.left)}</i> с)</span><button id="fix">${inc.d.btn||'Посчитать'}</button>`);
   }
   $('alerts').innerHTML=a.map(x=>`<div class="alert">${x}</div>`).join('');paintTrouble();
-  if($('fix'))$('fix').onclick=()=>{beep(350+inc.hits*90);if(--inc.hits<=0)solveIncident(true);else drawAlerts();};
-  $('alerts').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>solveIncident(+b.dataset.n===inc.answer));
-  if($('fuse'))$('fuse').onclick=()=>{dark--;beep(300+dark*100);drawAlerts();drawRacks();};
-  if($('reboot'))$('reboot').onclick=()=>{frozen=false;beep(700);say('Терминал ожил.','ok');drawAlerts();};
+  if($('fix'))$('fix').onclick=()=>{beep(450);fixIncident();};
+  if($('fuse'))$('fuse').onclick=()=>playMini('fuses',win=>{if(win){dark=0;say('Свет вернулся.','ok');}drawAlerts();drawRacks();});
+  if($('reboot'))$('reboot').onclick=()=>playMini('reboot',win=>{if(win){frozen=false;say('Терминал ожил.','ok');}drawAlerts();});
 }
 
 /* --- приёмка --- */

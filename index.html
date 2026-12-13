@@ -167,6 +167,11 @@ body[data-view=pc] main{grid-template-columns:minmax(0,1fr);max-width:560px;marg
 .chat{max-height:34vh;overflow:auto;padding:2px}.chat p{flex:none}.chat p:last-child{animation:slide .25s ease-out}.chat time{display:block;font-size:10px;opacity:.65;text-align:right;margin-top:2px}.chat .hintline{background:none;color:var(--mute);align-self:center}
 .chat .dots{display:flex;gap:4px;padding:12px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:dot 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}@keyframes dot{40%{transform:translateY(-5px)}}
 .wrap button.cl{display:flex;gap:10px;align-items:center}.who-t{flex:1;min-width:0}.who-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cl em{font-style:normal;background:var(--hot);color:#fff;border-radius:20px;padding:1px 8px;font-size:12px}
+.chores{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.floor{position:relative;height:190px;border-radius:10px;background:var(--rack);border:1px solid var(--line)}.floor button{position:absolute;transform:translate(-30%,-30%);background:none;border:0;font-size:28px;padding:6px}
+.catbox{display:flex;justify-content:center}.catbox svg{width:150px;height:96px}.catbox .tail{animation:wag 1s ease-in-out infinite alternate}
+.meter{display:flex;gap:10px;align-items:center;font-weight:800}.meter span{min-width:76px}.meter div{flex:1;height:12px;background:var(--rack);border-radius:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--good);transition:width .3s}
+.sortg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.sortg button{padding:10px 0;font-size:13px}
 @media(prefers-reduced-motion:reduce){.chat p,.dots i{animation:none!important}.card>*,.stars span,.alert,.box.cat svg,#toast{animation:none!important}.scene *,.box{animation:none!important}}
 .pop{position:fixed;z-index:25;pointer-events:none;font:800 18px Unbounded,system-ui,sans-serif;color:var(--good);text-shadow:0 1px 0 var(--panel),0 0 6px var(--panel);transform:translateX(-50%);animation:pop .9s ease-out forwards;white-space:nowrap}
 .pop.bad{color:var(--hot)}
@@ -397,7 +402,7 @@ function scene(c){
     if(age<.8)bye=`<g class="mood${ok?0:2}" style="--d:-${age.toFixed(2)}s">${person(look(ghost.c),180,104,1,ok?'leave':'storm')}${ok?'<g class="leave"><rect x="164" y="84" width="34" height="26" rx="3" fill="#d9a66a"/><rect x="177" y="84" width="8" height="26" fill="#e9d3a8"/></g>':''}</g>`;}
   const main=c&&c.stage!=='fit'?person(look(c),180,104,1,fresh?'enter':'idle'):'';
   const booth=c?.stage==='fit'?`<rect x="142" y="30" width="76" height="90" fill="#8b6fb8"/><path d="M148 36q8 40 0 82M164 36q8 40 0 82M180 36q8 40 0 82M196 36q8 40 0 82M212 36q6 40 0 82" stroke="#6f549c" stroke-width="5" fill="none"/>`:'';
-  return room(`<g id="qg">${queueArt()}</g>${booth}${bye}<g id="hero" class="mood0">${main}</g>${counterTop()}`);
+  return room(`<g id="qg">${queueArt()}</g>${booth}${bye}<g id="hero" class="mood0">${main}</g>${counterTop()}${catI<0?catSVG().replace('<svg ','<svg x="96" y="83" '):''}`);
 }
 function truckScene(){
   return room(`<g class="truck"><rect x="128" y="42" width="120" height="66" rx="5" fill="#fff"/><path d="M248 62h34l18 24v22h-52z" fill="#3f6fe0"/><path d="M256 68h22l12 17h-34z" fill="#bfe4ff"/><text x="188" y="81" text-anchor="middle" font-size="15" font-weight="800" fill="#3b4a86">ДОСТАВКА</text><g fill="#20263c"><circle cx="156" cy="110" r="12"/><circle cx="272" cy="110" r="12"/></g><g fill="#aab"><circle cx="156" cy="110" r="5"/><circle cx="272" cy="110" r="5"/></g></g><rect y="120" width="360" height="30" fill="#55607d"/><path d="M0 136h360" stroke="#fff" stroke-width="3" stroke-dasharray="22 16"/><rect x="52" y="96" width="30" height="24" fill="#c99a60"/><rect x="66" y="96" width="6" height="24" fill="#a8743a"/><rect x="58" y="76" width="24" height="20" fill="#d9a66a"/>`);
@@ -1008,6 +1013,43 @@ SITES.push(
  ['Гороскоп кладовщика','Звёзды о твоей смене','goroskop-kladovshika',['Овен: сегодня придут все сразу. Шутка, по одному.','Телец: кот выберет именно твою коробку.','Близнецы: проверь похожие номера дважды.','Рак: кто-то спросит, где почта.']],
  ['Доска объявлений','Что пишут соседи','doska-obyavleniy',['Отдам пустые коробки. Много. Очень много.','Ищу того, кто забрал мой пакет с пакетами.','Кот Борис принимает гладильщиков по записи.']]);
 
+/* ===== кот Сухарь и дела в зале ===== */
+const pet=()=>S.pet||(S.pet={food:60,love:20,gift:0});
+const day_=()=>stat.ch||(stat.ch={mode:'',dirt:Array.from({length:6},()=>[8+rnd(80),8+rnd(74),pick(['🧻','📄','🍬','🥤','📦'])]),sort:null,watered:false});
+function idle(){
+  const d=day_(),p=pet();let body='';
+  if(!d.mode)body=`<p class="say">Пока никого. Можно заняться делами.</p><div class="chores">
+    <button class="ghost" data-go="sweep">🧹 Убрать мусор${d.dirt.length?` (${d.dirt.length})`:' ✓'}</button>
+    <button class="ghost" data-go="cat">🐈 Кот Сухарь</button>
+    <button class="ghost" data-go="sort">🔢 Разложить накладные</button>
+    <button class="ghost" id="water" ${d.watered?'disabled':''}>🪴 ${d.watered?'Фикус полит':'Полить фикус'}</button></div>
+    <div class="row"><button id="idlePC">💻 Компьютер${unread()?` (${unread()})`:''}</button><button class="ghost" id="idleStock">На склад</button></div>`;
+  if(d.mode==='sweep')body=`<p class="say">${d.dirt.length?'Нажимай на мусор.':'Чисто! Даже пахнет свежестью.'}</p><div class="floor">${d.dirt.map((x,i)=>`<button data-dirt="${i}" style="left:${x[0]}%;top:${x[1]}%" aria-label="Мусор">${x[2]}</button>`).join('')}</div>`;
+  if(d.mode==='cat')body=`<div class="catbox" id="catbox">${catSVG()}</div>
+    <div class="meter"><span>Сытость</span><div><i style="width:${p.food}%"></i></div></div><div class="meter"><span>Дружба</span><div><i style="width:${p.love}%;background:var(--hot)"></i></div></div>
+    <div class="row"><button id="petB">Погладить</button><button class="ghost" id="feedB">Покормить · 30 ₽</button></div><p class="say" id="catSay">${p.love>=100?'Сухарь считает тебя своим человеком.':p.food<30?'Сухарь смотрит на пустую миску.':'Сухарь делает вид, что ты ему безразличен.'}</p>`;
+  if(d.mode==='sort'){
+    d.sort=d.sort||{list:shuffle(Array.from({length:8},()=>100+rnd(900)).filter((v,i,a)=>a.indexOf(v)===i)),k:0};
+    const order=[...d.sort.list].sort((a,b)=>a-b);
+    body=`<p class="say">${d.sort.k>=order.length?'Накладные разложены по порядку.':'Нажимай номера от меньшего к большему.'}</p><div class="sortg">${d.sort.list.map(v=>`<button class="ghost" data-num="${v}" ${order.indexOf(v)<d.sort.k?'disabled':''}>№ ${v}</button>`).join('')}</div>`;
+  }
+  $('counter').innerHTML=scene(null)+body+(d.mode?'<button class="ghost" id="choreBack">Назад к делам</button>':'');
+  const on=(id,f)=>{if($(id))$(id).onclick=f;},all=(q,f)=>$('counter').querySelectorAll(q).forEach(b=>b.onclick=()=>f(b));
+  all('[data-go]',b=>{d.mode=b.dataset.go;idle();});
+  on('choreBack',()=>{d.mode='';idle();});on('idlePC',()=>go('pc'));on('idleStock',()=>go('stock'));
+  on('water',()=>{d.watered=true;stat.energy=Math.min(100,stat.energy+5);say('Фикус благодарен. Силы +5','ok');beep(700);idle();});
+  all('[data-dirt]',b=>{d.dirt.splice(+b.dataset.dirt,1);pop('+5 ₽','',b);S.money+=5;stat.pay+=5;beep(500+rnd(300),.05);
+    if(!d.dirt.length){S.rating=Math.min(5,S.rating+.03);say('Зал сияет. Рейтинг вырос','ok');beep(1000,.2);}hud();idle();});
+  on('petB',()=>{const was=p.love;p.love=Math.min(100,p.love+(p.food<30?2:8));pop(p.food<30?'мяу?':'❤ мрр','',$('catbox'));beep(p.food<30?300:180,.2);
+    if(p.love>=100&&p.gift!==S.day){p.gift=S.day;S.money+=150;stat.pay+=150;say('Сухарь притащил из-под стеллажа 150 ₽','ok');hud();}
+    if(was!==p.love||p.love>=100)idle();});
+  on('feedB',()=>{if(p.food>=100){$('catSay').textContent='Сухарь сыт и отворачивается.';return;}if(S.money<30){$('catSay').textContent='Не хватает денег на корм.';return;}
+    S.money-=30;p.food=Math.min(100,p.food+35);p.love=Math.min(100,p.love+4);beep(800);hud();idle();pop('ням!','',$('catbox'));});
+  on('choreBack',()=>{d.mode='';idle();});
+  all('[data-num]',b=>{const s=d.sort,order=[...s.list].sort((a,c)=>a-c);
+    if(+b.dataset.num!==order[s.k]){shake();beep(150,.2);return;}s.k++;b.disabled=true;beep(500+s.k*80,.05);
+    if(s.k===order.length){S.money+=100;stat.pay+=100;say('Накладные в порядке, +100 ₽','ok');hud();idle();}});
+}
 function bigBox(p){
   return `<div class="bigbox${p.damaged?' dent':''}" role="img" aria-label="Коробка ${p.code}${p.damaged?', мятая':''}${p.tag?', '+TAGS2[p.tag].full:''}"><span class="lbl"><small>${p.item}</small><b>${p.code}</b></span>${p.tag?`<span class="stamp">${TAGS2[p.tag].full}</span>`:''}</div>`;
 }
@@ -1151,6 +1193,7 @@ function makeGoal(){
     {text:'заработать чаевые, ₽',n:90,val:()=>stat?stat.tips:0}]);
 }
 function startDay(){
+  if(S.pet)S.pet.food=Math.max(0,S.pet.food-25);
   $('screen').hidden=true;store({S,shelf});
   let gone=0;shelf=shelf.map(x=>{if(!x)return x;x.age=(x.age||0)+1;x.lift=0;if(x.age>=3){gone++;return null;}if(x.age===2)x.tag='old';return x;});
   if(gone){S.money+=30*gone;toast(`Залежалые коробки уехали: ${gone}, +${30*gone} ₽`);}
@@ -1221,6 +1264,7 @@ function makeClient(){
     talk:kind==='plain'&&!newbie&&chance(.3)?pick(TALKS):null,opts:shuffle(['good','bad','give']),hidden:kind==='nocode',lookup:0,scam:kind==='scam',sorry:false,err:false,age:0,shown:0};
 }
 function nextClient(){
+  if(cur&&stat?.ch){stat.ch.mode='';for(let k=0;k<2&&stat.ch.dirt.length<8;k++)stat.ch.dirt.push([8+rnd(80),8+rnd(74),pick(['🧻','📄','🍬','🥤','📦'])]);}
   cur=null;hands=[];spawnIn=gap=GAP[0]+Math.random()*(GAP[1]-GAP[0]);
   drawCounter();drawRacks();drawAlerts();hud();
 }
@@ -1228,7 +1272,7 @@ const TAGS={blog:'блогер',rowdy:'скандалист',two:'два зак�
 function drawCounter(){
   if(phase!=='shift')return;
   const c=cur;
-  if(!c){$('counter').innerHTML=scene(null)+'<h2>Тишина</h2><p class="say">Следующий клиент зайдёт через несколько минут.</p><div class="row"><button id="idlePC">💻 Компьютер'+(unread()?` (${unread()})`:'')+'</button><button class="ghost" id="idleStock">На склад</button></div>';$('idlePC').onclick=()=>go('pc');$('idleStock').onclick=()=>go('stock');return;}
+  if(!c){idle();return;}
   let body='';
   const p=c.parcels[0]||c.all[0],t=c.t;
   if(c.talk&&c.stage==='find'){c.stage='talk';}
@@ -1433,6 +1477,7 @@ function menu(){
   <ul>
   <li>Полный день: открытие, мешок с фурой, расстановка, смена, касса, инвентаризация, закрытие.</li>
   <li>Следи за силами и вовремя перекусывай. Возвраты осматривай.</li>
+  <li>В тишину убирай зал, раскладывай накладные и заботься о коте Сухаре.</li>
   <li>Пока тихо, садись за компьютер: игры, видео, сайты. Досмотренное видео возвращает силы.</li>
   <li>Клиенты заходят раз в 1–4 минуты. Без кода ищи заказ в компьютере, а растерянным объясняй, что делать.</li>
   <li>Поздоровайся с клиентом, запомни код, сходи на склад, возьми коробку, вернись и отдай.</li>

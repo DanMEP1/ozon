@@ -1034,7 +1034,7 @@ const day_=()=>stat.ch||(stat.ch={mode:'',dirt:Array.from({length:6},()=>[8+rnd(
 /* --- сон на смене --- */
 function napStart(){
   if(phase!=='shift'||cur||left<=0||stat.lunch>0)return;
-  if(inc||courier.length||dark>0||frozen||catI>=0)return toast('Сначала разберись с происшествием');
+  if(inc||courier.length||dark>0||frozen)return toast('Сначала разберись с происшествием');
   stat.nap={gain:0};beep(330,.25);drawCounter();
 }
 function napScene(){
@@ -1053,7 +1053,7 @@ function napTick(dt){
   const was=stat.energy;stat.energy=Math.min(100,stat.energy+dt*.25);stat.nap.gain+=stat.energy-was;
   if($('napE'))$('napE').textContent=Math.round(stat.energy);
   if(cur)wake('Дзынь! Клиент у стойки.');
-  else if(inc||courier.length||dark>0||frozen||catI>=0)wake('Что-то случилось!');
+  else if(inc||courier.length||dark>0||frozen)wake('Что-то случилось!');
   else if(left<=0)wake('Клиентов больше не будет.');
 }
 function idle(){
@@ -1732,7 +1732,7 @@ function loop(now){
     if(time>0&&time<darkAt&&fever<=0){darkAt=-1;dark=has('torch')?1:3;beep(90,.4);drawAlerts();drawRacks();}
     if(catI<0&&time<catAt&&fever<=0){
       const full=shelf.map((v,i)=>v?i:-1).filter(i=>i>=0);
-      if(full.length){const want=cur?shelf.indexOf(cur.parcels[0]):-1;catI=want>=0&&chance(.5)?want:pick(full);catAt=-1e9;beep(1000);say('Кот улёгся на коробку. Прогони его.');drawRacks();}
+      if(full.length){const want=cur?shelf.indexOf(cur.parcels[0]):-1;catI=want>=0&&chance(.5)?want:pick(full);catAt=-1e9;drawRacks();}
     }
     if(fever>0){fever-=dt;if(fever<=0){endFever();drawRacks();}}
     stat.msgIn-=dt;if(stat.msgIn<=0){stat.msgIn=50+rnd(70);incoming_msg();}

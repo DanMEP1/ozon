@@ -78,6 +78,7 @@ body.fever .panel{border-color:var(--hot);box-shadow:0 0 18px color-mix(in srgb,
 .stickers{display:flex;gap:4px}.wrap .stickers button{flex:1;padding:4px 0;font-size:19px}
 .send{display:flex;gap:6px}.send input{flex:1;min-width:0;font:500 16px inherit;font-family:inherit;padding:10px 14px;border-radius:22px;border:2px solid var(--line);background:var(--panel);color:var(--fg)}.wrap .send button{border-radius:50%;width:44px;height:44px;padding:0;flex:none}
 .chat p{overflow-wrap:anywhere}.chat p.photo{padding:4px}.pic{display:block;width:180px;max-width:100%;border-radius:9px}
+.napbad{border:2px solid var(--hot);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}.napbad ul{margin:0;padding-left:18px}
 .hearts{color:var(--hot);letter-spacing:2px;white-space:nowrap}
 .bignum{font-size:56px;font-weight:800;text-align:center;letter-spacing:6px;font-variant-numeric:tabular-nums}
 #range{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#range button{height:76px;font-size:34px;padding:0}
@@ -1037,27 +1038,58 @@ const day_=()=>stat.ch||(stat.ch={mode:'',dirt:Array.from({length:6},()=>[8+rnd(
 /* --- сон на смене --- */
 function napStart(){
   if(phase!=='shift'||cur||left<=0||stat.lunch>0)return;
-  if(inc||courier.length||dark>0||frozen)return toast('Сначала разберись с происшествием');
-  stat.nap={gain:0};beep(330,.25);drawCounter();
+  stat.nap={gain:0,call:chance(.35)?2+Math.random()*4:Infinity};beep(330,.25);drawCounter();
 }
 function napScene(){
   $('counter').innerHTML=`<svg class="scene" viewBox="0 0 360 170" role="img" aria-label="Ты дремлешь за стойкой"><rect width="360" height="170" fill="#1b2450"/><circle cx="320" cy="30" r="13" fill="#fdf2b0"/>
   <g transform="rotate(14 170 110)">${person({skin:'#eab48c',hair:'#5a3a24',shirt:'#1f55e0',style:0,id:'sleepy'},170,120,1.15,'idle')}</g>
   <rect y="122" width="360" height="48" fill="#8a5a2c"/><rect y="122" width="360" height="9" fill="#b98a5c"/>
   <g fill="#fff" font-weight="800"><text class="zz" x="214" y="66" font-size="18">z</text><text class="zz" x="232" y="50" font-size="24" style="animation-delay:.5s">z</text><text class="zz" x="254" y="32" font-size="30" style="animation-delay:1s">Z</text></g></svg>
-  <p class="say">Ты дремлешь. Разбудит следующий клиент или происшествие.</p><p>Силы: <b id="napE">${Math.round(stat.energy)}</b></p><button class="ghost" id="wake">Проснуться</button>`;
-  $('wake').onclick=()=>wake('Проснулся сам.');
+  <p class="say">Ты дремлешь. Разбудит только клиент или звонок начальника.</p><div id="napProb"></div><p>Силы: <b id="napE">${Math.round(stat.energy)}</b></p><button class="ghost" id="wake">Проснуться</button>`;
+  $('wake').onclick=()=>wake('Проснулся сам.');napProblems();
+}
+function napProblems(){
+  const box=$('napProb');if(!box)return;
+  const list=[inc&&`${inc.d.name}. Осталось ${Math.ceil(inc.left)} с`,courier.length&&`Курьер ждёт, ещё ${Math.ceil(courierT)} с`,dark>0&&'Выбило пробки',frozen&&'Терминал завис'].filter(Boolean);
+  const html=list.length?`<div class="napbad"><b>Пока ты спишь:</b><ul>${list.map(x=>`<li>${x}</li>`).join('')}</ul><small>Не починишь вовремя, будет хуже обычного.</small><button id="napFix">Проснуться и починить</button></div>`:'';
+  const key=list.length+'|'+list.join();if(box.dataset.key===key)return;box.dataset.key=key;box.innerHTML=html;
+  if($('napFix'))$('napFix').onclick=()=>{wake('Проснулся чинить.');$('alerts').scrollIntoView({block:'nearest'});};
+}
+/* проблема, случившаяся во сне: если не починить, штраф больше обычного */
+function overslept(what){S.rating-=.04;fine(60);say(`Проспал: ${what}. Последствия хуже обычного`,'bad');}
+function slowBurn(dt){
+  const left=stat.burn||(stat.burn={});
+  for(const [k,on,what] of [['dark',dark>0,'без света'],['frozen',frozen,'терминал завис']]){
+    if(!on){delete left[k];continue;}
+    if(stat.nap&&left[k]===undefined)left[k]=20;
+    if(left[k]>0){left[k]-=dt;if(left[k]<=0){overslept(what);hud();}}
+  }
+}
+$('alerts').addEventListener('click',e=>{if(stat?.nap&&e.target.closest('button'))wake('Проснулся чинить.');},true);
+function bossCall(){
+  paused=true;const bad=()=>inc||courier.length||dark>0||frozen;
+  screen(`<h2>📞 Звонит начальник</h2><p class="say">«Это я. Что у тебя там происходит?»</p><div class="perks">
+  <button class="ghost" data-c="ok">Всё под контролем!</button><button class="ghost" data-c="true">Честно? Задремал</button><button class="ghost" data-c="lift">Плохо слышно, я в лифте</button></div>`);
+  $('screen').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
+    let t;
+    if(b.dataset.c==='ok'){if(bad()){S.rating-=.03;fine(100);t='«А камеры показывают другое». Штраф 100 ₽.';}else{S.money+=50;stat.pay+=50;t='«Молодец. Держи 50 ₽ за бодрость».';}}
+    else if(b.dataset.c==='true'){stat.energy=Math.min(100,stat.energy+5);t='«Честность ценю. Умойся и за работу». Силы +5.';}
+    else{S.rating-=.02;t='«Какой лифт? У вас один этаж!» Рейтинг чуть просел.';}
+    hud();screen(`<h2>📞 Начальник</h2><p class="say">${t}</p><button id="hang">Положить трубку</button>`);
+    $('hang').onclick=()=>{paused=false;$('screen').hidden=true;};
+  });
 }
 function wake(why){
   if(!stat?.nap)return;const g=Math.round(stat.nap.gain);stat.nap=null;
   say(`${why}${g?` Силы +${g}`:''}`,'ok');beep(880,.12);drawCounter();hud();
 }
-function napTick(dt){
+function napTick(dt,real){
   const was=stat.energy;stat.energy=Math.min(100,stat.energy+dt*.25);stat.nap.gain+=stat.energy-was;
   if($('napE'))$('napE').textContent=Math.round(stat.energy);
   if(cur)wake('Дзынь! Клиент у стойки.');
-  else if(inc||courier.length||dark>0||frozen)wake('Что-то случилось!');
   else if(left<=0)wake('Клиентов больше не будет.');
+  else if((stat.nap.call-=real)<=0){wake('Телефон! Звонит начальник.');[0,350,700].forEach(t=>setTimeout(()=>beep(988,.2),t));bossCall();}
+  else napProblems();
 }
 function idle(){
   if(stat?.nap&&!cur)return napScene();
@@ -1793,7 +1825,7 @@ let last=performance.now();
 function loop(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(phase==='shift'&&!paused&&!document.hidden){
-    const step=stat.nap?dt*25:dt;{const dt=step;
+    const real=dt,step=stat.nap?dt*25:dt;{const dt=step;
     time-=dt;
     if(!cur&&left>0){
       spawnIn-=dt;
@@ -1809,7 +1841,7 @@ function loop(now){
       if(has('trolley')){while(courier.length)put(pick(freeSlots()),courier.shift());S.money+=50;stat.pay+=50;say('Тележка сама развезла коробки курьера.','ok');drawRacks();}else
       if(courier.length){courierT=25;beep(500,.2);drawAlerts();drawRacks();}
     }
-    if(courier.length){courierT-=dt;if(courierT<=0){courier=[];S.rating-=.1;say('Курьер не дождался и уехал.','bad');drawAlerts();drawRacks();}}
+    if(courier.length){if(stat.nap)stat.courierSlept=true;courierT-=real;if(courierT<=0){courier=[];S.rating-=.1;say('Курьер не дождался и уехал.','bad');if(stat.courierSlept)overslept('курьер уехал');stat.courierSlept=false;drawAlerts();drawRacks();}}
     if(time>0&&time<darkAt&&fever<=0){darkAt=-1;dark=has('torch')?1:3;beep(90,.4);drawAlerts();drawRacks();}
     if(catI<0&&time<catAt&&fever<=0){
       const full=shelf.map((v,i)=>v?i:-1).filter(i=>i>=0);
@@ -1826,7 +1858,8 @@ function loop(now){
       if(n){fine(50*n);say(`Заморозка растаяла: ${n}`,'bad');drawRacks();}
     }
     if(time<incAt&&!inc&&fever<=0){incAt=time-50-rnd(60);startIncident();}
-    if(inc&&fever<=0){inc.left-=dt;if(inc.left<=0)solveIncident(false);}
+    if(inc&&fever<=0){if(stat.nap)inc.slept=true;inc.left-=real;if(inc.left<=0){const s=inc.slept,n=inc.d.name;solveIncident(false);if(s)overslept(n.toLowerCase());}}
+    slowBurn(real);
     if(has('vasya')&&inc){solveIncident(true);}
     queue=queue.filter(c=>{if(c.pat>0)return true;lose(c);return false;});
     if(cur){
@@ -1841,7 +1874,7 @@ function loop(now){
         if(cur.pat<=0){lose(cur);nextClient();}
       }
     }
-    if(stat.nap&&phase==='shift')napTick(dt);
+    if(stat.nap&&phase==='shift')napTick(dt,real);
     }
     if(phase==='shift'){
       tickUI();hud();

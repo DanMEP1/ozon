@@ -2148,29 +2148,31 @@ function reset(){S={day:1,money:0,rating:4.8,own:{},ach:[],total:0,streak:0,cats
 function menu(){
   phase='menu';saveKey='pvz-save';drawRacks();hud();
   screen(`<div class="home"><h1>Смена в ПВЗ</h1><button id="story">Сюжет</button><button id="endless">Бесконечно</button><p class="foot">Фанатская игра, не связана с компанией Ozon.</p></div>`);
-  $('story').onclick=files;$('endless').onclick=endless;
+  $('story').onclick=()=>files('story');$('endless').onclick=()=>files('endless');
 }
 const newGame=()=>{reset();startDay();};
 function resume(v){
   reset();Object.assign(S,v.S);shelf=v.shelf;if(!S.offer)return startDay();
   screen('<h2>Перед сменой</h2><div id="perks" class="perks"></div><button id="next">Начать смену</button>');drawPerks();$('next').onclick=startDay;
 }
-function endless(){
-  saveKey='pvz-save';const v=load();
-  if(!v)return newGame();
-  screen(`<h2>Бесконечный режим</h2><button id="cont">Продолжить: смена ${v.S.day}</button><button class="ghost" id="go">Начать заново</button><button class="ghost" id="back">← В меню</button>`);
-  $('cont').onclick=()=>resume(v);$('go').onclick=newGame;$('back').onclick=menu;
-}
-/* сюжет: сначала файл сохранения, потом предыстория */
-function files(){
-  const slot=n=>{saveKey='pvz-story-'+n;return load();};
-  screen(`<h2>Выбери файл сохранения</h2><div class="perks">${[1,2,3].map(n=>{const v=slot(n);return `<button class="ghost" data-f="${n}">Файл ${n}<small>${v?`Смена ${v.S.day} · ${v.S.money} ₽`:'Пусто'}</small></button>`;}).join('')}</div><button class="ghost" id="back">← В меню</button>`);
+/* три файла в каждом режиме; первый бесконечный — это прежнее сохранение */
+const slotKey=(mode,n)=>mode==='story'?'pvz-story-'+n:n===1?'pvz-save':'pvz-save-'+n;
+function files(mode){
+  const slot=n=>{saveKey=slotKey(mode,n);return load();};
+  screen(`<h2>${mode==='story'?'Сюжет':'Бесконечно'}: выбери файл</h2><div class="perks">${[1,2,3].map(n=>{const v=slot(n);return `<button class="ghost" data-f="${n}">Файл ${n}<small>${v?`Смена ${v.S.day} · ${v.S.money} ₽`:'Пусто'}</small></button>`;}).join('')}</div><button class="ghost" id="back">← В меню</button>`);
   saveKey='pvz-save';
-  $('screen').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>backstory(+b.dataset.f));
+  $('screen').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>(mode==='story'?backstory:endless)(+b.dataset.f));
   $('back').onclick=menu;
 }
+function endless(n){
+  saveKey=slotKey('endless',n);const v=load();
+  if(!v)return newGame();
+  screen(`<h2>Бесконечно: файл ${n}</h2><button id="cont">Продолжить: смена ${v.S.day}</button><button class="ghost" id="go">Начать файл заново</button><button class="ghost" id="back">← К файлам</button>`);
+  $('cont').onclick=()=>resume(v);$('go').onclick=newGame;$('back').onclick=()=>files('endless');
+}
+/* сюжет: сначала файл сохранения, потом предыстория */
 function backstory(n){
-  saveKey='pvz-story-'+n;const v=load();
+  saveKey=slotKey('story',n);const v=load();
   ev=EVENTS2.find(e=>/Снег/.test(e.name));
   const demo=(name,id,x)=>person({skin:pick(SKIN),hair:pick(HAIR),shirt:pick(SHIRT),style:id==='granny'?2:0,id},x,104,.9,'idle');
   const art=room(demo('a','granny',130)+demo('b','santa',200)+demo('c','courier',275)+counterTop());ev=null;
@@ -2194,7 +2196,7 @@ function backstory(n){
   </ul>
   ${v?`<button id="cont">Продолжить: смена ${v.S.day}</button>`:''}
   <button id="go" ${v?'class="ghost"':''}>${v?'Начать файл заново':'Начать смену'}</button><button class="ghost" id="back">← К файлам</button>`);
-  $('go').onclick=newGame;$('back').onclick=files;
+  $('go').onclick=newGame;$('back').onclick=()=>files('story');
   if(v)$('cont').onclick=()=>resume(v);
 }
 

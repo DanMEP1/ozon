@@ -78,7 +78,6 @@ body.fever .panel{border-color:var(--hot);box-shadow:0 0 18px color-mix(in srgb,
 .stickers{display:flex;gap:4px}.wrap .stickers button{flex:1;padding:4px 0;font-size:19px}
 .send{display:flex;gap:6px}.send input{flex:1;min-width:0;font:500 16px inherit;font-family:inherit;padding:10px 14px;border-radius:22px;border:2px solid var(--line);background:var(--panel);color:var(--fg)}.wrap .send button{border-radius:50%;width:44px;height:44px;padding:0;flex:none}
 .chat p{overflow-wrap:anywhere}.chat p.photo{padding:4px}.pic{display:block;width:180px;max-width:100%;border-radius:9px}
-.napbad{border:2px solid var(--hot);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}.napbad ul{margin:0;padding-left:18px}
 .tintp{opacity:.34;animation:tintp 1.1s ease-in-out infinite}@keyframes tintp{50%{opacity:.55}}
 .ring{animation:ring .35s linear infinite}@keyframes ring{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 .spark{animation:spark .5s steps(2) infinite}@keyframes spark{50%{opacity:.2}}
@@ -1080,20 +1079,13 @@ const day_=()=>stat.ch||(stat.ch={mode:'',dirt:Array.from({length:6},()=>[8+rnd(
 /* --- сон на смене --- */
 function napStart(){
   if(phase!=='shift'||cur||left<=0||stat.lunch>0)return;
-  stat.nap={gain:0,call:chance(.35)?2+Math.random()*4:Infinity};beep(330,.25);drawCounter();
+  stat.nap={gain:0,call:chance(.35)?5+Math.random()*10:Infinity};beep(330,.25);drawCounter();drawAlerts();
 }
 function napScene(){
   const zz=`<g transform="rotate(14 180 100)">${person({skin:'#eab48c',hair:'#5a3a24',shirt:'#1f55e0',style:0,id:'sleepy'},180,110,1,'idle')}</g>${counterTop()}<g fill="#1f2a5c" font-weight="800"><text class="zz" x="208" y="66" font-size="14">z</text><text class="zz" x="220" y="50" font-size="19" style="animation-delay:.5s">z</text><text class="zz" x="236" y="34" font-size="25" style="animation-delay:1s">Z</text></g>`;
   $('counter').innerHTML=`${room(zz)}
-  <p class="say">Ты дремлешь. Разбудит только клиент или звонок начальника.</p><div id="napProb"></div><p>Силы: <b id="napE">${Math.round(stat.energy)}</b></p><button class="ghost" id="wake">Проснуться</button>`;
-  $('wake').onclick=()=>wake('Проснулся сам.');napProblems();
-}
-function napProblems(){
-  const box=$('napProb');if(!box)return;
-  const list=[inc&&`${inc.d.name}. Осталось ${Math.ceil(inc.left)} с`,courier.length&&`Курьер ждёт, ещё ${Math.ceil(courierT)} с`,dark>0&&'Выбило пробки',frozen&&'Терминал завис'].filter(Boolean);
-  const html=list.length?`<div class="napbad"><b>Пока ты спишь:</b><ul>${list.map(x=>`<li>${x}</li>`).join('')}</ul><small>Не починишь вовремя, будет хуже обычного.</small><button id="napFix">Проснуться и починить</button></div>`:'';
-  const key=list.length+'|'+list.join();if(box.dataset.key===key)return;box.dataset.key=key;box.innerHTML=html;
-  if($('napFix'))$('napFix').onclick=()=>{wake('Проснулся чинить.');$('alerts').scrollIntoView({block:'nearest'});};
+  <p class="say">Ты дремлешь. Разбудит только клиент или звонок начальника.</p><p>Силы: <b id="napE">${Math.round(stat.energy)}</b></p><button class="ghost" id="wake">Проснуться</button>`;
+  $('wake').onclick=()=>wake('Проснулся сам.');
 }
 /* проблема, случившаяся во сне: если не починить, штраф больше обычного */
 function overslept(what){S.rating-=.04;fine(60);say(`Проспал: ${what}. Последствия хуже обычного`,'bad');}
@@ -1105,7 +1097,6 @@ function slowBurn(dt){
     if(left[k]>0){left[k]-=dt;if(left[k]<=0){overslept(what);hud();}}
   }
 }
-$('alerts').addEventListener('click',e=>{if(stat?.nap&&e.target.closest('button'))wake('Проснулся чинить.');},true);
 function bossCall(){
   paused=true;const bad=()=>inc||courier.length||dark>0||frozen;
   screen(`<h2>📞 Звонит начальник</h2><p class="say">«Это я. Что у тебя там происходит?»</p><div class="perks">
@@ -1121,7 +1112,7 @@ function bossCall(){
 }
 function wake(why){
   if(!stat?.nap)return;const g=Math.round(stat.nap.gain);stat.nap=null;
-  say(`${why}${g?` Силы +${g}`:''}`,'ok');beep(880,.12);drawCounter();hud();
+  say(`${why}${g?` Силы +${g}`:''}`,'ok');beep(880,.12);drawCounter();drawAlerts();hud();
 }
 function napTick(dt,real){
   const was=stat.energy;stat.energy=Math.min(100,stat.energy+dt*.25);stat.nap.gain+=stat.energy-was;
@@ -1129,7 +1120,6 @@ function napTick(dt,real){
   if(cur)wake('Дзынь! Клиент у стойки.');
   else if(left<=0)wake('Клиентов больше не будет.');
   else if((stat.nap.call-=real)<=0){wake('Телефон! Звонит начальник.');[0,350,700].forEach(t=>setTimeout(()=>beep(988,.2),t));bossCall();}
-  else napProblems();
 }
 function idle(){
   if(stat?.nap&&!cur)return napScene();
@@ -1659,7 +1649,7 @@ function drawRacks(){
 }
 function drawAlerts(){
   const a=[];
-  if(phase==='shift'){
+  if(phase==='shift'&&!stat.nap){
     if(courier.length)a.push(`<span>🚚 Курьер: поставь коробку ${courier[0].code} на место. Ещё <i id="cT"></i> с</span>`);
     if(dark)a.push(`<span>💡 Выбило пробки</span><button id="fuse">Щёлкнуть (${dark})</button>`);
     if(frozen)a.push(`<span>🖥 Терминал завис</span><button id="reboot">Перезагрузить</button>`);
@@ -1865,7 +1855,7 @@ let last=performance.now();
 function loop(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(phase==='shift'&&!paused&&!document.hidden){
-    const real=dt,step=stat.nap?dt*25:dt;{const dt=step;
+    const real=dt,step=stat.nap?dt*6:dt;{const dt=step;
     time-=dt;
     if(!cur&&left>0){
       spawnIn-=dt;

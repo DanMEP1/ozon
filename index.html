@@ -172,6 +172,12 @@ body[data-view=pc] main{grid-template-columns:minmax(0,1fr);max-width:560px;marg
 .catbox{display:flex;justify-content:center}.catbox svg{width:150px;height:96px}.catbox .tail{animation:wag 1s ease-in-out infinite alternate}
 .meter{display:flex;gap:10px;align-items:center;font-weight:800}.meter span{min-width:76px}.meter div{flex:1;height:12px;background:var(--rack);border-radius:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--good);transition:width .3s}
 .sortg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.sortg button{padding:10px 0;font-size:13px}
+.timing{position:relative;height:30px;background:var(--panel);border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.timing em{position:absolute;top:0;bottom:0;background:var(--good);opacity:.45}.timing i{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;left:0;background:var(--hot)}
+.cup{font-size:64px;text-align:center;line-height:1.1}
+.barcode{height:70px;border-radius:6px;border:10px solid #fff;background:repeating-linear-gradient(90deg,#111 0 3px,#fff 3px 5px,#111 5px 6px,#fff 6px 11px,#111 11px 16px,#fff 16px 18px)}
+.floor.glass{background:linear-gradient(135deg,#cfe9fb,#a9d4f3)}.floor.glass button{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,#8d7a5acc,#8d7a5a33 60%,#0000 72%)}
+.notes button{width:92px;border:3px double #0005;color:#14202b}
 @media(prefers-reduced-motion:reduce){.chat p,.dots i{animation:none!important}.card>*,.stars span,.alert,.box.cat svg,#toast{animation:none!important}.scene *,.box{animation:none!important}}
 .pop{position:fixed;z-index:25;pointer-events:none;font:800 18px Unbounded,system-ui,sans-serif;color:var(--good);text-shadow:0 1px 0 var(--panel),0 0 6px var(--panel);transform:translateX(-50%);animation:pop .9s ease-out forwards;white-space:nowrap}
 .pop.bad{color:var(--hot)}
@@ -475,17 +481,17 @@ function orderTask(title,memo,steps,done){
 }
 function morning(){
   stat=null;
-  orderTask('09:00. Открываем пункт','Памятка на стене: свет, терминал, касса, табличка.',['Включить свет','Запустить терминал','Открыть кассу','Повесить «Открыто»'],sealTask);
+  orderTask('09:00. Открываем пункт','Памятка на стене: свет, терминал, касса, табличка.',['Включить свет','Запустить терминал','Открыть кассу','Повесить «Открыто»'],morningRest);
 }
-function sealTask(){
+function sealTask(next){
   const num=String(100000+rnd(900000)),bad=chance(.35),i=1+rnd(4);
   const seal=bad?num.slice(0,i)+String((+num[i]+1+rnd(8))%10)+num.slice(i+1):num;
   screen(`<h2>Приехала фура</h2><p>Водитель отдаёт опломбированный мешок и накладную.</p>
   <div class="paper"><small>НАКЛАДНАЯ</small>Пломба № <b>${num}</b></div><div class="seal"><small>ПЛОМБА НА МЕШКЕ</small><b>${seal}</b></div>
   <button data-a="0">Совпадает, вскрыть мешок</button><button class="ghost" data-a="1">Составить акт о расхождении</button>`);
   $('screen').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
-    const ok=(b.dataset.a==='1')===bad;$('screen').hidden=true;
-    if(ok){S.money+=60;pop('+60 ₽');beep(850);}else{S.money-=100;S.rating-=.03;pop('−100 ₽','bad');beep(150,.25);}hud();
+    const ok=(b.dataset.a==='1')===bad;
+    if(ok){S.money+=60;pop('+60 ₽');beep(850);}else{S.money-=100;S.rating-=.03;pop('−100 ₽','bad');beep(150,.25);}hud();next();
   });
 }
 /* конфликты у стойки */
@@ -1050,6 +1056,65 @@ function idle(){
     if(+b.dataset.num!==order[s.k]){shake();beep(150,.2);return;}s.k++;b.disabled=true;beep(500+s.k*80,.05);
     if(s.k===order.length){S.money+=100;stat.pay+=100;say('Накладные в порядке, +100 ₽','ok');hud();idle();}});
 }
+/* ===== насыщенное утро ===== */
+let mods={plan:'',drain:1,energy:100},mTimer=null;
+function morningRest(){
+  mods={plan:'',drain:1,energy:100};
+  const q=[planTask,coffeeTask,floatTask,windowTask,sealTask,scanTask];
+  const next=()=>{clearInterval(mTimer);const f=q.shift();if(f)f(next);else{$('screen').hidden=true;toast('Всё готово. Принимай коробки');}};next();
+}
+const reward=(n)=>{S.money+=n;pop(`+${n} ₽`);beep(850);hud();};
+const penalty=(n)=>{S.money-=n;pop(`−${n} ₽`,'bad');beep(150,.25);hud();};
+function planTask(next){
+  screen(`<h2>08:30. Планёрка по телефону</h2><p>Начальник спрашивает, на что сегодня упор. Выбор действует до вечера.</p><div class="perks">
+  <button class="ghost" data-p="calm">Без спешки<small>Клиенты терпеливее на 20%</small></button>
+  <button class="ghost" data-p="money">Выполнить план<small>Выдача дороже на 20%, штрафы тоже выше в полтора раза</small></button>
+  <button class="ghost" data-p="tea">Сервис<small>Три лишние чашки чая для клиентов</small></button></div>`);
+  $('screen').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{mods.plan=b.dataset.p;beep(700);next();});
+}
+/* бегунок: останови в зелёной зоне */
+function timing(label,onStop){
+  let x=0,d=1;const from=32+rnd(30),to=from+26;
+  const html=`<div class="timing" aria-label="${label}"><em style="left:${from}%;width:${to-from}%"></em><i id="run"></i></div>`;
+  return {html,start(btn){
+    mTimer=setInterval(()=>{x+=d*1.6;if(x>=100){x=100;d=-1;}if(x<=0){x=0;d=1;}const r=$('run');if(r)r.style.left=x+'%';},25);
+    btn.onclick=()=>{clearInterval(mTimer);btn.disabled=true;onStop(x>=from&&x<=to);};
+  }};
+}
+function coffeeTask(next){
+  const t=timing('Наливаем кофе',ok=>{
+    if(ok){mods.drain=.7;$('res').textContent='Идеальный кофе: силы тратятся медленнее.';beep(900,.15);}
+    else{mods.energy=80;$('res').textContent='Кофе убежал. Начинаешь день сонным.';beep(150,.25);}
+    setTimeout(next,1100);});
+  screen(`<h2>08:40. Утренний кофе</h2><p>Останови кофемашину, когда бегунок в зелёной зоне.</p><div class="cup">☕</div>${t.html}<button id="stop">Стоп</button><p id="res" role="status"></p>`);
+  t.start($('stop'));
+}
+function floatTask(next){
+  const need=50*(7+rnd(30));let sum=0;
+  screen(`<h2>08:45. Размен в кассу</h2><p>Положи в кассу ровно <b>${need} ₽</b>.</p><p class="lcd" id="sum">0 ₽</p><div class="notes">${[500,100,50].map(v=>`<button class="n${v}" data-v="${v}">+${v} ₽</button>`).join('')}</div><div class="row"><button class="ghost" id="zero">Сначала</button><button id="ok">Готово</button></div>`);
+  const show=()=>$('sum').textContent=sum+' ₽';
+  $('screen').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{sum+=+b.dataset.v;beep(600,.04);show();});
+  $('zero').onclick=()=>{sum=0;show();};
+  $('ok').onclick=()=>{sum===need?reward(80):penalty(50);next();};
+}
+function windowTask(next){
+  let left=8;
+  screen(`<h2>08:50. Витрина в разводах</h2><p>Протри все пятна.</p><div class="floor glass">${Array.from({length:left},()=>`<button data-s style="left:${8+rnd(80)}%;top:${8+rnd(76)}%" aria-label="Пятно"></button>`).join('')}</div>`);
+  $('screen').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{b.remove();beep(900+rnd(500),.04);if(!--left){S.rating=Math.min(5,S.rating+.02);reward(40);setTimeout(next,500);}});
+}
+function scanTask(next){
+  let done=0,miss=0;
+  const round=()=>{
+    const t=timing('Сканер',ok=>{
+      clearInterval(mTimer);
+      if(ok){done++;beep(1400,.12);}else{miss++;beep(150,.2);}
+      setTimeout(()=>{if(done>=3){reward(Math.max(20,100-miss*20));next();}else round();},500);
+    });
+    screen(`<h2>08:55. Пикаем коробки из мешка</h2><p>Жми «Пик», когда луч сканера на штрихкоде (зелёная зона). Отсканировано: ${done} из 3.</p><div class="barcode" aria-hidden="true"></div>${t.html}<button id="stop">Пик!</button>`);
+    t.start($('stop'));
+  };
+  round();
+}
 function bigBox(p){
   return `<div class="bigbox${p.damaged?' dent':''}" role="img" aria-label="Коробка ${p.code}${p.damaged?', мятая':''}${p.tag?', '+TAGS2[p.tag].full:''}"><span class="lbl"><small>${p.item}</small><b>${p.code}</b></span>${p.tag?`<span class="stamp">${TAGS2[p.tag].full}</span>`:''}</div>`;
 }
@@ -1068,7 +1133,7 @@ function codeText(c,x){
 function checkAch(){for(const a of ACH2)if(a.test())award(a.id);}
 function fine(n){
   if(has('insure')&&!stat.insured){stat.insured=true;toast('Страховка покрыла штраф');return;}
-  n=Math.round(n*(ev.fine||1)*Math.pow(.75,perk('skin')));S.money-=n;stat.fines+=n;pop(`−${n} ₽`,'bad');
+  n=Math.round(n*(mods.plan==='money'?1.5:1)*(ev.fine||1)*Math.pow(.75,perk('skin')));S.money-=n;stat.fines+=n;pop(`−${n} ₽`,'bad');
 }
 function startIncident(){
   const d=pick(INCIDENTS);
@@ -1235,8 +1300,8 @@ function openShop(){
   $('counter').innerHTML=`${scene(null)}<h2>Всё на полках</h2><p class="say"><b>${ev.name}.</b> ${ev.desc}</p><button id="open">Открыть пункт</button>`;
   $('open').onclick=()=>{
     phase='shift';typing={};view='hall';pcTab='db';watched={};hands=[];handsFor=null;need=Math.max(4,Math.min(10,Math.round((6+perk('time')+(has('sign')?1:0))/ev.gap)));left=need;time=need*(GAP[0]+GAP[1])/2;total=time;fever=0;flow=Math.min(75,25*perk('warm'));inc=null;incAt=S.day>=2?time-30-rnd(40):-1;vasyaT=20;
-    stat={msgIn:20,back:[],energy:100,lunch:0,err:0,given:0,pay:0,tips:0,fines:0,lost:0,tea:0,bestStreak:S.streak,reviews:[]};
-    teas=(S.own.kettle?5:3)+2*perk('tea');stat.cold=false;
+    stat={msgIn:20,back:[],energy:mods.energy,lunch:0,err:0,given:0,pay:0,tips:0,fines:0,lost:0,tea:0,bestStreak:S.streak,reviews:[]};
+    teas=(S.own.kettle?5:3)+2*perk('tea')+(mods.plan==='tea'?3:0);stat.cold=false;
     courierAt=S.day>=2?time*.55:-1;darkAt=S.day>=3&&chance(.6)?time*(.25+Math.random()*.5):-1;
     catAt=S.day>=2&&!has('bed')?time-40-rnd(80)/(ev.catM||1):-1e9;
     if(has('ups'))darkAt=-1;
@@ -1252,7 +1317,7 @@ function makeClient(){
   let t=chance(S.day<2?.25:.55)?pick(GUESTS):null;
   const roll=Math.random();
   let kind=t?t.id:S.day<2?'plain':roll<.08?'blog':roll<.16?'secret':roll<.27?'rowdy':roll<.38?'nocode':roll<.5?'scam':roll<.64?'two':'plain';
-  const max=Math.max(32,62-S.day*2)*ev.pat*(t?.pm||1)*(has('radio')?1.15:1)*(1+.1*perk('pat'));
+  const max=Math.max(32,62-S.day*2)*ev.pat*(t?.pm||1)*(has('radio')?1.15:1)*(mods.plan==='calm'?1.2:1)*(1+.1*perk('pat'));
   if(kind==='plain'&&chance(.15))kind='nocode';
   const rest=[...avail].sort(()=>Math.random()-.5);
   const parcels=rest.slice(0,t?.n||(kind==='two'?2:1));
@@ -1336,7 +1401,7 @@ function handover(i){
   if(!c.parcels.includes(p)){c.reply='«Это не моя коробка!»';mistake();fine(50);c.pat-=4;say(`${p.code} не та коробка`,'bad');beep(150,.25);hud();return;}
   if(c.bag&&!c.hasBag){c.reply='«А пакет?!»';c.pat-=3;say('«А пакет?!» Сначала достань пакет.','bad');beep(200,.15);return;}
   if(!c.paid){c.reply='«Подождите, мне ещё оплатить».';say('Сначала прими оплату.','bad');beep(200,.15);return;}
-    stat.energy=Math.max(0,stat.energy-(p.tag==='heavy'?12:7));fly(i);shelf[i]=null;c.parcels=c.parcels.filter(x=>x!==p);beep(Math.min(1500,600+S.streak*40));
+    stat.energy=Math.max(0,stat.energy-(p.tag==='heavy'?12:7)*mods.drain);fly(i);shelf[i]=null;c.parcels=c.parcels.filter(x=>x!==p);beep(Math.min(1500,600+S.streak*40));
   if(p.damaged&&!has('tape')){S.rating-=.06;stat.reviews.push('★★ «Коробку будто пинали».');say('«Почему мятая?!»','bad');}
   S.streak++;stat.bestStreak=Math.max(stat.bestStreak,S.streak);if(S.streak>=10)award('streak');
   const t=c.t,fast=c.pat/c.max>.6;
@@ -1344,7 +1409,7 @@ function handover(i){
   const combo=Math.min(S.streak,10)*5;
   let pay=Math.round(60*ev.pay*(t?.pay||1)*(has('sign')?1.1:1));
   if(p.tag==='gift')pay*=3;
-  pay=Math.round(pay*(1+.15*perk('pay'))*(fever>0?3:1));
+  pay=Math.round(pay*(mods.plan==='money'?1.2:1)*(1+.15*perk('pay'))*(fever>0?3:1));
   const bolt=c.age<9+perk('speed')?40:0;
   const bonus=(t?.bonus||0)+(p.tag==='gem'?150:0)+bolt;
   S.money+=pay+tip+combo+bonus;stat.pay+=pay+combo+bonus;stat.tips+=tip;stat.given++;S.total++;award('first');if(S.money>=5000)award('rich');
@@ -1475,6 +1540,7 @@ function menu(){
   const art=room(demo('a','granny',130)+demo('b','santa',200)+demo('c','courier',275)+counterTop());ev=null;
   screen(`${art}<h2>Тебя взяли в пункт выдачи Озон</h2>
   <ul>
+  <li>Утро: открытие, планёрка, кофе, размен, витрина и сканирование.</li>
   <li>Полный день: открытие, мешок с фурой, расстановка, смена, касса, инвентаризация, закрытие.</li>
   <li>Следи за силами и вовремя перекусывай. Возвраты осматривай.</li>
   <li>В тишину убирай зал, раскладывай накладные и заботься о коте Сухаре.</li>

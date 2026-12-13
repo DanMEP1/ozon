@@ -99,6 +99,7 @@ body.fever .panel{border-color:var(--hot);box-shadow:0 0 18px color-mix(in srgb,
 .scene .mood1 .m0{display:none}.scene .mood1 .m1{display:inline}
 .scene .mood2 .m0{display:none}.scene .mood2 .m2{display:inline}
 .idle{animation:breathe 2.6s ease-in-out infinite}@keyframes breathe{50%{transform:translateY(-2px)}}
+.walkin{animation:walkin 1.6s linear var(--d,0s) both}@keyframes walkin{0%{transform:translate(200px,0);opacity:0}8%{opacity:1}14%{transform:translate(168px,-6px)}28%{transform:translate(134px,0)}42%{transform:translate(101px,-6px)}57%{transform:translate(70px,0)}71%{transform:translate(42px,-5px)}85%{transform:translate(17px,0)}93%{transform:translate(6px,-2px)}100%{transform:translate(0,0)}}
 .enter{animation:enter .45s ease-out}@keyframes enter{from{transform:translateX(150px);opacity:.2}}
 .eyes{animation:blink 4s infinite;transform-origin:0 -50px}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
 .rain{animation:fall .5s linear infinite}.snow{animation:fall 2.4s linear infinite}@keyframes fall{from{transform:translateY(-6px)}to{transform:translateY(6px)}}
@@ -480,7 +481,8 @@ function scene(c){
   let bye='';
   if(ghost&&ghost.c!==c){const age=(performance.now()-ghost.t)/1000,ok=!ghost.c.parcels.length;
     if(age<.8)bye=`<g class="mood${ok?0:2}" style="--d:-${age.toFixed(2)}s">${person(look(ghost.c),180,104,1,ok?'leave':'storm')}${ok?'<g class="leave"><rect x="164" y="84" width="34" height="26" rx="3" fill="#d9a66a"/><rect x="177" y="84" width="8" height="26" fill="#e9d3a8"/></g>':''}</g>`;}
-  const main=c&&c.stage!=='fit'?person(look(c),180,104,1,fresh?'enter':'idle'):'';
+  const left=c?walkLeft(c):0;
+  const main=c&&c.stage!=='fit'?(left>0?`<g style="--d:-${((WALK-left)/1000).toFixed(2)}s">${person(look(c),180,104,1,'walkin')}</g>`:person(look(c),180,104,1,'idle')):'';
   const booth=c?.stage==='fit'?`<rect x="142" y="30" width="76" height="90" fill="#8b6fb8"/><path d="M148 36q8 40 0 82M164 36q8 40 0 82M180 36q8 40 0 82M196 36q8 40 0 82M212 36q6 40 0 82" stroke="#6f549c" stroke-width="5" fill="none"/>`:'';
   return room(`<g id="qg">${queueArt()}</g>${booth}${bye}<g id="hero" class="mood0">${main}</g>${counterTop()}${catI<0?catSVG().replace('<svg ','<svg x="96" y="83" '):''}`);
 }
@@ -1923,10 +1925,23 @@ function nextClient(){
   drawCounter();drawRacks();drawAlerts();hud();
 }
 const TAGS={blog:'блогер',rowdy:'скандалист',two:'два заказа',nocode:'без кода'};
+/* клиент сначала заходит, и только потом начинается разговор */
+const WALK=1600;
+const walkLeft=c=>c.arriveAt?Math.max(0,c.arriveAt-performance.now()):0;
 function drawCounter(){
   if(phase!=='shift')return;
   const c=cur;
   if(!c){idle();return;}
+  if(c.arriveAt===undefined){
+    c.arriveAt=calm()?0:performance.now()+WALK;
+    if(c.arriveAt)setTimeout(function arrived(){
+      if(cur!==c||phase!=='shift')return;
+      if(walkLeft(c)>0)return setTimeout(arrived,walkLeft(c)+20);
+      drawCounter();
+      [...$('counter').children].filter(e=>!e.matches('svg')).forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:320,delay:i*90,fill:'backwards'}));
+    },WALK+20);
+  }
+  if(walkLeft(c)>0){$('counter').innerHTML=`${scene(c)}<p class="gs">Заходит клиент…</p><div class="queue" id="q"></div>`;tickUI();return;}
   let body='';
   const p=c.parcels[0]||c.all[0],t=c.t;
   if(c.talk&&c.stage==='find'){c.stage='talk';}
@@ -2068,7 +2083,7 @@ function loop(now){
     }
     if(!cur&&has('vasya')&&inc){solveIncident(true);}
     queue=queue.filter(c=>{if(c.pat>0)return true;lose(c);return false;});
-    if(cur){
+    if(cur&&!walkLeft(cur)){
       const before=cur.age;cur.age+=dt;
       if(cur.t?.show==='forget'&&before<3&&cur.age>=3&&cur.stage==='find')drawCounter();
       if(cur.shown>0){cur.shown-=dt;if(cur.shown<=0&&cur.stage==='find')drawCounter();}

@@ -71,6 +71,13 @@ body.fever .panel{border-color:var(--hot);box-shadow:0 0 18px color-mix(in srgb,
 .scene .m0,.scene .m1,.scene .m2{display:none}
 .city .spot{cursor:pointer}.city .spot:hover,.city .spot:focus-visible{filter:brightness(1.25);outline:none}.city .spot:focus-visible>rect:first-of-type{stroke:#fff;stroke-width:4}.city .spot.off{filter:brightness(.45)}
 .zz{animation:zz 1.6s ease-in-out infinite}@keyframes zz{50%{opacity:.2;transform:translateY(-6px)}}
+.ava{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:21px}
+.chead{border-bottom:1px solid var(--line);padding-bottom:8px}.chead>span:nth-child(2){flex:1;min-width:0}
+.meta{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:11px;color:var(--mute)}.meta small{font-weight:500}
+.quick{display:flex;flex-wrap:wrap;gap:6px}.wrap .quick button{flex:1 1 auto;padding:7px 10px;font-size:14px}
+.stickers{display:flex;gap:4px}.wrap .stickers button{flex:1;padding:4px 0;font-size:19px}
+.send{display:flex;gap:6px}.send input{flex:1;min-width:0;font:500 16px inherit;font-family:inherit;padding:10px 14px;border-radius:22px;border:2px solid var(--line);background:var(--panel);color:var(--fg)}.wrap .send button{border-radius:50%;width:44px;height:44px;padding:0;flex:none}
+.chat p{overflow-wrap:anywhere}.chat p.photo{padding:4px}.pic{display:block;width:180px;max-width:100%;border-radius:9px}
 .hearts{color:var(--hot);letter-spacing:2px;white-space:nowrap}
 .bignum{font-size:56px;font-weight:800;text-align:center;letter-spacing:6px;font-variant-numeric:tabular-nums}
 #range{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#range button{height:76px;font-size:34px;padding:0}
@@ -953,22 +960,11 @@ function refreshChat(n){
   else if(view==='pc'&&pcTab==='chat'&&$('pc').querySelector('[data-chatlist]'))chat($('pcBody'));
 }
 function receive(n,id){
-  const node=NODES[id],c=book(n),career=S;let k=0;typing[n]=true;c.node=null;
-  const next=()=>{
-    const text=node.lines[k];
-    setTimeout(()=>{
-      if(S!==career)return;
-      c.log.push([0,text,clock()]);c.log=c.log.slice(-30);k++;
-      if(openChat()!==n)c.unread++;
-      beep(1180,.05);setTimeout(()=>beep(1560,.06),70);
-      if(k<node.lines.length)next();else{typing[n]=false;c.node=node.r.length?id:null;}
-      refreshChat(n);
-    },PEOPLE[n].speed+Math.min(1600,text.length*28));
-  };
-  next();refreshChat(n);
+  const node=NODES[id],c=book(n);c.node=null;
+  postMsgs(n,node.lines,()=>{c.node=node.r.length?id:null;});
 }
 function incoming_msg(n){
-  n=n||pick(Object.keys(PEOPLE).filter(x=>!typing[x]&&!book(x).node));
+  n=n||pick(contactsList().filter(x=>!typing[x]&&!book(x).node));
   if(!n||typing[n])return;
   const c=book(n),ok=START[n].filter(id=>!NODES[id].when||NODES[id].when());
   let list=ok.filter(id=>!c.seen.includes(id));
@@ -981,23 +977,30 @@ function reply(n,i){
   c.log.push([1,r[0],clock()]);c.node=null;beep(640,.05);
   if(r[2]==='snack'){stat.energy=Math.min(100,stat.energy+20);say('Перекусил: силы +20','ok');}
   if(c.log.length>30)c.log=c.log.slice(-30);
+  if(r[2]==='heart'){const f=friends()[PEOPLE[n].friend];if(f&&f.chatDay!==S.day&&f.h<3){f.chatDay=S.day;f.h++;toast(`♥ Дружба с контактом «${n}» крепче`);}}
+  if(r[2]?.startsWith('meet:')){home().date={id:PEOPLE[n].friend,place:r[2].slice(5)};toast('📅 Встреча записана на вечер');}
   if(r[1]==='bFeed'){S.money+=200;stat.pay+=200;hud();}
   receive(n,r[1]);
 }
 function drawChat(el,n){
   const c=book(n),p=PEOPLE[n];c.unread=0;badge();
-  const opts=c.node?NODES[c.node].r:[];
-  el.innerHTML=`<div class="chead" data-chat="${n}"><span class="face">${p.ava}</span><span><b>${n}</b><small>${typing[n]?'печатает…':p.status}</small></span></div>
-  <div class="chat" id="log">${c.log.map(m=>`<p class="${m[0]?'my':''}">${m[1]}<time>${m[2]}${m[0]?' ✓✓':''}</time></p>`).join('')||'<p class="hintline">Пока пусто. Напиши первым.</p>'}${typing[n]?'<p class="dots" aria-label="печатает"><i></i><i></i><i></i></p>':''}</div>
-  <div class="perks">${opts.map((o,i)=>`<button class="ghost" data-t="${i}">${o[0]}</button>`).join('')}${!opts.length&&!typing[n]?'<button data-hi>Написать «Привет»</button>':''}</div>`;
-  const log=$('log');log.scrollTop=log.scrollHeight;
+  const opts=c.node?NODES[c.node].r:[],old=el.querySelector('#msgIn'),focus=old&&document.activeElement===old&&old.dataset.n===n;
+  el.innerHTML=`<div class="chead" data-chat="${n}">${avatar(n)}<span><b>${n}</b><small>${typing[n]?'печатает…':p.status}</small></span>${p.friend?`<span class="hearts">${'♥'.repeat(hearts(p.friend))}${'♡'.repeat(3-hearts(p.friend))}</span>`:''}</div>
+  <div class="chat" id="log">${c.log.map(m=>`<p class="${m[0]?'my':''}${m[3]?' photo':''}">${m[3]?picHTML(m[3]):esc(m[1])}<time>${m[2]}${m[0]?' ✓✓':''}</time></p>`).join('')||'<p class="hintline">Пока пусто. Напиши первым.</p>'}${typing[n]?'<p class="dots" aria-label="печатает"><i></i><i></i><i></i></p>':''}</div>
+  ${opts.length?`<div class="quick">${opts.map((o,i)=>`<button class="ghost" data-t="${i}">${o[0]}</button>`).join('')}</div>`:''}
+  <div class="stickers">${['👍','❤️','😂','🐈','☕','👋'].map(s=>`<button class="ghost" data-st="${s}" aria-label="Отправить ${s}">${s}</button>`).join('')}</div>
+  <form class="send" id="sendF"><input id="msgIn" data-n="${n}" maxlength="120" placeholder="Сообщение" autocomplete="off" aria-label="Сообщение"><button aria-label="Отправить">➤</button></form>`;
+  const log=$('log'),down=()=>log.scrollTop=log.scrollHeight;down();
+  const inp=$('msgIn');inp.value=drafts[n]||'';inp.oninput=()=>drafts[n]=inp.value;if(focus)inp.focus();
+  $('sendF').onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;drafts[n]='';inp.value='';say2(n,v);drawChat(el,n);$('msgIn').focus();};
+  el.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{say2(n,b.dataset.st);drawChat(el,n);});
   el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{reply(n,+b.dataset.t);drawChat(el,n);});
-  const hi=el.querySelector('[data-hi]');if(hi)hi.onclick=()=>{c.log.push([1,'Привет!',clock()]);incoming_msg(n);drawChat(el,n);};
   backTo(el,chat);
 }
 function chat(el){
-  el.innerHTML=`<div class="perks" data-chatlist>${Object.keys(PEOPLE).map(n=>{const c=book(n),last=c.log[c.log.length-1];
-    return `<button class="ghost cl" data-who="${n}"><span class="face">${PEOPLE[n].ava}</span><span class="who-t"><b>${n}</b><small>${typing[n]?'печатает…':last?last[1]:'нет сообщений'}</small></span>${c.unread?`<em>${c.unread}</em>`:''}</button>`;}).join('')}</div>`;
+  const names=contactsList(),locked=Object.keys(PEOPLE).length-names.length;
+  el.innerHTML=`<div class="perks" data-chatlist>${names.map(n=>{const c=book(n),last=c.log[c.log.length-1];
+    return `<button class="ghost cl" data-who="${n}">${avatar(n)}<span class="who-t"><b>${n}</b><small>${typing[n]?'печатает…':last?(last[0]?'Ты: ':'')+preview(last):'нет сообщений'}</small></span><span class="meta">${last?`<small>${last[2]}</small>`:''}${c.unread?`<em>${c.unread}</em>`:''}</span></button>`;}).join('')}</div>${locked?`<p class="gs">Ещё ${locked} контактов появятся, когда познакомишься с клиентами в городе.</p>`:''}`;
   el.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>drawChat(el,b.dataset.who));
   backTo(el,tabApps);
 }
@@ -1236,10 +1239,88 @@ const hhmm=m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;
 const cityTime=()=>hhmm(1260+city.used*35);
 const friendLook=id=>({skin:'#eab48c',id,...FRIENDS[id]});
 const portrait=(id,bg='#2a3566')=>`<svg class="scene" viewBox="0 0 360 130" role="img" aria-label="${FRIENDS[id].name}"><rect width="360" height="130" fill="${bg}"/><circle cx="310" cy="28" r="14" fill="#fdf2b0"/><rect y="112" width="360" height="18" fill="#141a36"/>${person(friendLook(id),180,108,1,'idle')}</svg>`;
+/* --- мессенджер: контакты из города, свободный ввод, фото --- */
+const ANS={
+ 'Начальник':{av:'#3a4256',hi:['Здравствуй. Если про отпуск, меня нет.','Привет. Кратко.'],how:['Как у начальника: совещаюсь.','Лучше не спрашивай. Отчёт горит.'],money:['Деньги любят тишину. Помолчим.','Премия будет. Когда-нибудь точно.'],cat:['Кота в отчёт не пиши.','Кот оформлен как стажёр.'],sleep:['Спать на точке запрещено. Но я не видел.'],food:['Ешь быстро и желательно стоя. Шучу. Сядь.'],love:['Это точно не мне.'],thanks:['Не за что. Буквально.'],bye:['Давай. Работай.'],def:['Принято.','Интересно. Напиши это в отчёте.','Ок 👍','Обсудим на планёрке, которой не будет.']},
+ 'Напарница Лена':{av:'#c2557a',hi:['приветик!! 🥰','о, ты! а я как раз чай пью'],how:['лежу. это лучшее что есть','норм, ногти сохнут 💅'],money:['не говори это слово за неделю до зарплаты 😭'],cat:['СКИНЬ ФОТО',{pic:'cat'},'вот мой любимый, с прошлой смены'],sleep:['спи. я прикрою. мысленно'],food:['в столе за степлером есть печенье. ты ничего не слышал(а)'],love:['ууу, кто?? рассказывай'],thanks:['обращайся ❤️'],bye:['чмоки 👋'],def:['ахаха','да ладно??','так, подробнее 👀','ой всё, жиза']},
+ 'Мама':{av:'#d08a3a',hi:['Здравствуй, солнышко.','Привет! А я думала про тебя.'],how:['Спина, давление, а так прекрасно. Ты как?'],money:['Деньги есть? Только честно.','Не трать всё сразу.'],cat:['Кота не бери на руки грязными руками. Или бери, он же кот.'],sleep:['Ложись пораньше. И не в телефоне.'],food:['Вот! Наконец-то разумный разговор. Ешь суп.',{pic:'pie'}],love:['И я тебя люблю ❤️'],thanks:['Да что ты, мне не трудно.'],bye:['Целую. Шапку!'],def:['Это хорошо или плохо? Напиши понятнее.','Ясно. А ты покушал?','Я отправила тебе открытку. Не знаю куда.','👍 (случайно нажала)']},
+ 'Чат подъезда':{av:'#4d7a9e',hi:['кв.45: здрасьте','кв.3: о, пункт выдачи на связи'],how:['кв.7: как-как, лифт не работает'],money:['кв.12: сдаём по 200 на домофон!!!'],cat:['кв.3: это ваш кот орал в 5 утра?','кв.45: кот общий',{pic:'cat'}],sleep:['кв.30: тихий час, между прочим'],food:['кв.3: у меня шарлотка, заходите'],love:['кв.45: ой, начинается'],thanks:['кв.7: пожалуйста (не знаю за что)'],bye:['кв.3: доброй ночи всем, кроме кв.30'],def:['кв.7: А КОРОБКИ КТО УБИРАТЬ БУДЕТ','кв.30: мы тут ни при чём','кв.45: +1','кв.3: я только зашла, что было?']}
+};
+const CHATTY={
+ granny:{av:'#a3506f',ava:'👵',status:'печатает одним пальцем',speed:2400,hi:['ЗДРАВСТВУЙ МИЛОК'],def:['Я БУКВЫ НЕ ТЕ ЖМУ','Хорошо, хорошо.','Внук придёт, прочитает мне.'],
+   a:['МИЛОК ЭТО Я','напекла лишнего','приходи вечером к кафе, угощу'],pic:'pie',where:'cafe'},
+ courier:{av:'#3a7d5c',ava:'🛵',status:'в пути',speed:600,hi:['брат! здарова'],def:['ща, светофор','базара нет','брат, давай вечером обсудим'],
+   a:['брат, нашёл место, где самса огонь','вечером буду у продуктового, подходи'],pic:'box',where:'store'},
+ student:{av:'#5a64c9',ava:'🧑‍🎓',status:'делает вид, что учится',speed:800,hi:['о, привет!'],def:['хех','а это будет на экзамене?','сек, препод смотрит'],
+   a:['СДАЛ!!! на тройку, но СДАЛ','отмечаем в тире сегодня, придёшь?'],pic:'party',where:'range'},
+ gossip:{av:'#c2702b',ava:'💇‍♀️',status:'всё видит',speed:700,hi:['Ой, привет! А я знаю, что ты сегодня ел.'],def:['Да что ты говоришь!','А кому ещё рассказывал?','Так. Это между нами. И подъездом.'],
+   a:['Слушай, такое расскажу — не по телефону!','Вечером на барахолке, не опаздывай.'],pic:'cat',where:'market'},
+ biz:{av:'#2c3448',ava:'🕴️',status:'на встрече',speed:1400,hi:['Приветствую.'],def:['Любопытно.','Пришлите презентацию. Шучу.','Верно подмечено.'],
+   a:['Отменил все встречи. Впервые за год.','Буду вечером в парке, кормить уток. Составите компанию?'],pic:'sunset',where:'park'},
+ mom:{av:'#d9637a',ava:'👩‍🍼',status:'укачивает',speed:1100,hi:['Привет! Пишу одной рукой.'],def:['ой, проснулся, сейчас','ахах, да','Миша говорит «агу», это согласие'],
+   a:['Миша нарисовал новое!','мы вечером гуляем в парке, заходите'],pic:'draw',where:'park'}
+};
+const PLACE_TO={cafe:'в кафе',park:'в парке',store:'у продуктового',market:'на барахолке',range:'в тире'};
+for(const [id,x] of Object.entries(CHATTY)){
+  const n=FRIENDS[id].name;
+  PEOPLE[n]={ava:x.ava,status:x.status,speed:x.speed,friend:id};
+  ANS[n]={av:x.av,hi:x.hi,def:x.def};
+  NODES['f_'+id]=T(n,[...x.a.slice(0,-1),{pic:x.pic},x.a[x.a.length-1]],[['Приду! 🙌','f_'+id+'Y','meet:'+x.where],['Не сегодня, устал','f_'+id+'N']],()=>!S.home?.date);
+  NODES['f_'+id+'Y']=T(n,[`Отлично! Жду ${PLACE_TO[x.where]} после смены.`]);
+  NODES['f_'+id+'N']=T(n,['Ничего, в другой раз. Отдыхай.']);
+  NODES['q_'+id]=T(n,['Как ты там? Только честно.'],[['Устал, но держусь','q_'+id+'G','heart'],['Всё отлично!','q_'+id+'G'],['Некогда','q_'+id+'B']]);
+  NODES['q_'+id+'G']=T(n,['Ты молодец. Если что, я рядом.']);
+  NODES['q_'+id+'B']=T(n,['А, ну ладно.']);
+  START[n]=['f_'+id,'q_'+id];
+}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const known=n=>!PEOPLE[n].friend||!!S.home?.friends?.[PEOPLE[n].friend];
+const contactsList=()=>Object.keys(PEOPLE).filter(known);
+const avatar=n=>`<span class="ava" style="background:${ANS[n].av}">${PEOPLE[n].ava}</span>`;
+const PICS={
+ cat:['Фото кота',()=>`<rect width="160" height="100" fill="#cde6f5"/><rect y="68" width="160" height="32" fill="#b8864e"/>${catSVG().replace('<svg ','<svg x="38" y="22" ').replace('width="44" height="28"','width="90" height="58"')}`],
+ pie:['Фото пирога',()=>`<rect width="160" height="100" fill="#f6e0c0"/><ellipse cx="80" cy="70" rx="58" ry="17" fill="#fff"/><path d="M32 64q0-34 48-34t48 34z" fill="#d99a4a"/><path d="M44 52l20 12M64 40l26 24M90 38l26 22" stroke="#a86b24" stroke-width="4"/>`],
+ box:['Фото посылки',()=>`<rect width="160" height="100" fill="#2c2f45"/><rect x="42" y="30" width="76" height="56" rx="4" fill="#c99a60"/><rect x="74" y="30" width="12" height="56" fill="#e8c88f"/><rect x="48" y="62" width="24" height="16" fill="#fff"/>`],
+ party:['Фото зачётки',()=>`<rect width="160" height="100" fill="#5a64c9"/><rect x="40" y="22" width="80" height="60" rx="4" fill="#fff"/><path d="M50 40h60M50 52h40" stroke="#999" stroke-width="3"/><text x="96" y="76" font-size="24" font-weight="800" fill="#c2334a">3</text><text x="10" y="30" font-size="20">🎉</text><text x="126" y="90" font-size="20">🎊</text>`],
+ sunset:['Фото заката',()=>`<rect width="160" height="100" fill="#f6a45c"/><circle cx="80" cy="62" r="22" fill="#ffd23f"/><rect y="62" width="160" height="38" fill="#3a5a8c"/><path d="M58 70h44M66 80h28M72 90h16" stroke="#ffd23f" stroke-width="3"/>`],
+ draw:['Рисунок Миши',()=>`<rect width="160" height="100" fill="#fff"/><g fill="none" stroke-width="3" stroke-linecap="round"><circle cx="80" cy="34" r="18" stroke="#333"/><path d="M80 52v22M80 74l-16 20M80 74l16 20M80 58l-26-6M80 58l26-6" stroke="#1f55e0"/><path d="M72 40q8 8 16 0" stroke="#c2334a"/><circle cx="134" cy="20" r="10" stroke="#f0a020"/></g><circle cx="73" cy="30" r="3"/><circle cx="87" cy="30" r="3"/>`]
+};
+const picHTML=k=>`<svg class="pic" viewBox="0 0 160 100" role="img" aria-label="${PICS[k][0]}">${PICS[k][1]()}</svg>`;
+const preview=m=>m[3]?'📷 '+PICS[m[3]][0]:esc(m[1]);
+const TOPICS=[['bye',/пока|до (завтра|встречи|свидан)|спокойной|бай/],['thanks',/спасиб|спс|благодар/],['love',/люблю|обнима|скуча|❤|нрави/],['cat',/кот|кош|сухар|мяу|🐈/],['money',/деньг|зарплат|преми|₽|рубл|долг/],['sleep',/спа(ть|л)|сон|устал|засыпа/],['food',/еда|есть хоч|голод|обед|ужин|пирог|чай|кофе|☕|поел|куша/],['how',/как (дела|ты|жизнь|сам)|чё как|че как|что дела/],['hi',/прив|здрав|хай|даров|добр(ый|ое)|салют|ку\b/]];
+const deck={};
+const vary=(key,list)=>{if(!deck[key]?.length)deck[key]=shuffle(list.map((_,i)=>i));return list[deck[key].pop()];};
+function botReply(n,text){
+  const a=ANS[n],t=text.toLowerCase(),topic=TOPICS.find(x=>x[1].test(t))?.[0],list=(topic&&a[topic])||a.def;
+  if(topic==='cat'&&a.cat)return a.cat;
+  if(/😂|ахах|хаха/.test(t))return [vary(n+'lol',['😂','ахах','🤭'])];
+  return [vary(n+(topic&&a[topic]?topic:'def'),list)];
+}
+function postMsgs(n,lines,after){
+  const c=book(n),career=S;let k=0;typing[n]=true;
+  const next=()=>{
+    const line=lines[k],pic=line.pic,text=pic?'':line;
+    setTimeout(()=>{
+      if(S!==career)return;
+      c.log.push(pic?[0,'',clock(),pic]:[0,text,clock()]);c.log=c.log.slice(-40);k++;
+      if(openChat()!==n){c.unread++;if(!(view==='pc'&&pcTab==='chat'))toast(`💬 ${n}: ${pic?'📷 фото':text.length>36?text.slice(0,35)+'…':text}`);}
+      beep(1180,.05);setTimeout(()=>beep(1560,.06),70);
+      if(k<lines.length)next();else{typing[n]=false;after?.();}
+      refreshChat(n);
+    },PEOPLE[n].speed+Math.min(1600,text.length*28));
+  };
+  next();refreshChat(n);
+}
+function say2(n,text){
+  const c=book(n);c.log.push([1,text,clock()]);c.log=c.log.slice(-40);beep(640,.05);
+  if(!typing[n])postMsgs(n,botReply(n,text));
+}
+const drafts={};
 function goHome(){
   stopMusic();home().food=[];
   const ids=shuffle(Object.keys(FRIENDS)),spots=shuffle(['cafe','park','market','store','range']);
   city={used:0,max:3+(bestie('courier')?1:0),at:null,msg:'Смена позади. Город ещё не спит.',who:{[spots[0]]:ids[0],[spots[1]]:ids[1]}};
+  const d=home().date;if(d){for(const k in city.who)if(city.who[k]===d.id)delete city.who[k];city.who[d.place]=d.id;city.msg=`Смена позади. ${FRIENDS[d.id].name} ждёт ${PLACE_TO[d.place]}.`;home().date=null;}
   cityMap();
 }
 function goEvening(){

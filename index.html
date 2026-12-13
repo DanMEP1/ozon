@@ -481,12 +481,12 @@ function orderTask(title,memo,steps,done){
 }
 function morning(){
   stat=null;
-  orderTask('09:00. Открываем пункт','Памятка на стене: свет, терминал, касса, табличка.',['Включить свет','Запустить терминал','Открыть кассу','Повесить «Открыто»'],morningRest);
+  orderTask('08:20. Готовим пункт к открытию','Памятка на стене: свет, терминал, касса.',['Включить свет','Запустить терминал','Открыть кассу'],morningRest);
 }
 function sealTask(next){
   const num=String(100000+rnd(900000)),bad=chance(.35),i=1+rnd(4);
   const seal=bad?num.slice(0,i)+String((+num[i]+1+rnd(8))%10)+num.slice(i+1):num;
-  screen(`<h2>Приехала фура</h2><p>Водитель отдаёт опломбированный мешок и накладную.</p>
+  screen(`<h2>08:52. Приехала фура</h2><p>Водитель отдаёт опломбированный мешок и накладную.</p>
   <div class="paper"><small>НАКЛАДНАЯ</small>Пломба № <b>${num}</b></div><div class="seal"><small>ПЛОМБА НА МЕШКЕ</small><b>${seal}</b></div>
   <button data-a="0">Совпадает, вскрыть мешок</button><button class="ghost" data-a="1">Составить акт о расхождении</button>`);
   $('screen').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{

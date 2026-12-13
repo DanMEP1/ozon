@@ -445,7 +445,7 @@ const FRONT={
  pizza:()=>`${[0,1,2].map(i=>`<rect x="${236+i*3}" y="${100-i*9}" width="58" height="9" fill="#e9d3a8" stroke="#a8793a"/>`).join('')}<path d="M112 108l34-4-14-22z" fill="#ffd166" stroke="#b9772a" stroke-width="3"/><circle cx="127" cy="99" r="3" fill="#c2334a"/><circle cx="135" cy="102" r="2.5" fill="#c2334a"/><path class="steam" d="M250 76q-6-8 0-15M268 76q-6-8 0-15" stroke="#fff" stroke-width="3" fill="none"/>`
 };
 function troubleArt(){
-  const on=phase==='shift',id=on&&inc?inc.d.id:'',kid=on&&stat&&performance.now()<(stat.kidUntil||0),t={tint:'',back:'',front:''};
+  const on=phase==='shift'&&!cur,id=on&&inc?inc.d.id:'',kid=on&&stat&&performance.now()<(stat.kidUntil||0),t={tint:'',back:'',front:''};
   const tint=c=>`<rect class="tintp" width="360" height="150" fill="${c}"/>`;
   if(id){t.tint=tint(TINT[id]||'#ff8a2a');t.back=BACK[id]?.()||'';t.front=FRONT[id]?.()||'';}
   if(kid){t.tint=tint('#ff6aa8');t.front+=`<g class="run">${person({skin:'#eab48c',hair:'#c2702b',shirt:'#ff5d9e',style:3,id:'kid'},132,112,.6,'idle')}${carton(146,82,26,20,-14)}</g>`+label(180,24,'РЕБЁНОК!');}
@@ -1366,7 +1366,7 @@ function postMsgs(n,lines,after){
     setTimeout(()=>{
       if(S!==career)return;
       c.log.push(pic?[0,'',clock(),pic]:[0,text,clock()]);c.log=c.log.slice(-40);k++;
-      if(openChat()!==n){c.unread++;if(!(view==='pc'&&pcTab==='chat'))toast(`💬 ${n}: ${pic?'📷 фото':text.length>36?text.slice(0,35)+'…':text}`);}
+      if(openChat()!==n){c.unread++;if(!cur&&!(view==='pc'&&pcTab==='chat'))toast(`💬 ${n}: ${pic?'📷 фото':text.length>36?text.slice(0,35)+'…':text}`);}
       beep(1180,.05);setTimeout(()=>beep(1560,.06),70);
       if(k<lines.length)next();else{typing[n]=false;after?.();}
       refreshChat(n);
@@ -1737,7 +1737,7 @@ function drawRacks(){
 }
 function drawAlerts(){
   const a=[];
-  if(phase==='shift'&&!stat.nap){
+  if(phase==='shift'&&!stat.nap&&!cur){
     if(courier.length)a.push(`<span>🚚 Курьер: поставь коробку ${courier[0].code} на место. Ещё <i id="cT"></i> с</span>`);
     if(dark)a.push(`<span>💡 Выбило пробки</span><button id="fuse">Щёлкнуть (${dark})</button>`);
     if(frozen)a.push(`<span>🖥 Терминал завис</span><button id="reboot">Перезагрузить</button>`);
@@ -1833,7 +1833,8 @@ function makeClient(){
 }
 function nextClient(){
   if(cur&&stat?.ch){stat.ch.mode='';for(let k=0;k<2&&stat.ch.dirt.length<8;k++)stat.ch.dirt.push([8+rnd(80),8+rnd(74),pick(['🧻','📄','🍬','🥤','📦'])]);}
-  cur=null;hands=[];spawnIn=gap=GAP[0]+Math.random()*(GAP[1]-GAP[0]);
+  cur=null;if(stat?.held){({dark,frozen}=stat.held);stat.held=null;}
+  hands=[];spawnIn=gap=GAP[0]+Math.random()*(GAP[1]-GAP[0]);
   drawCounter();drawRacks();drawAlerts();hud();
 }
 const TAGS={blog:'блогер',rowdy:'скандалист',two:'два заказа',nocode:'без кода'};
@@ -1949,36 +1950,38 @@ function loop(now){
       spawnIn-=dt;
       if(spawnIn<=0){
         const c=makeClient();
-        if(c){left--;cur=c;beep(660,.18);setTimeout(()=>beep(523,.25),180);drawCounter();drawRacks();}
+        if(c){left--;cur=c;stat.held={dark,frozen};dark=0;frozen=false;drawAlerts();beep(660,.18);setTimeout(()=>beep(523,.25),180);drawCounter();drawRacks();}
         else left=0; // на полках остались только невостребованные
       }
     }
-    if(time>0&&time<courierAt){
+    if(!cur&&time>0&&time<courierAt){
       courierAt=-1;const n=Math.min(3,freeSlots().length);
       for(let i=0;i<n;i++)courier.push(mkParcel(false));
       if(has('trolley')){while(courier.length)put(pick(freeSlots()),courier.shift());S.money+=50;stat.pay+=50;say('Тележка сама развезла коробки курьера.','ok');drawRacks();}else
       if(courier.length){courierT=25;beep(500,.2);drawAlerts();drawRacks();}
     }
-    if(courier.length){if(stat.nap)stat.courierSlept=true;courierT-=real;if(courierT<=0){courier=[];S.rating-=.1;say('Курьер не дождался и уехал.','bad');if(stat.courierSlept)overslept('курьер уехал');stat.courierSlept=false;drawAlerts();drawRacks();}}
-    if(time>0&&time<darkAt&&fever<=0){darkAt=-1;dark=has('torch')?1:3;beep(90,.4);drawAlerts();drawRacks();}
-    if(catI<0&&time<catAt&&fever<=0){
+    if(!cur&&courier.length){if(stat.nap)stat.courierSlept=true;courierT-=real;if(courierT<=0){courier=[];S.rating-=.1;say('Курьер не дождался и уехал.','bad');if(stat.courierSlept)overslept('курьер уехал');stat.courierSlept=false;drawAlerts();drawRacks();}}
+    if(!cur&&time>0&&time<darkAt&&fever<=0){darkAt=-1;dark=has('torch')?1:3;beep(90,.4);drawAlerts();drawRacks();}
+    if(!cur&&catI<0&&time<catAt&&fever<=0){
       const full=shelf.map((v,i)=>v?i:-1).filter(i=>i>=0);
-      if(full.length){const want=cur?shelf.indexOf(cur.parcels[0]):-1;catI=want>=0&&chance(.5)?want:pick(full);catAt=-1e9;drawRacks();}
+      if(full.length){catI=pick(full);catAt=-1e9;drawRacks();}
     }
     if(fever>0){fever-=dt;if(fever<=0){endFever();drawRacks();}}
-    stat.msgIn-=dt;if(stat.msgIn<=0){stat.msgIn=50+rnd(70);incoming_msg();}
+    if(!cur)stat.msgIn-=dt;if(stat.msgIn<=0){stat.msgIn=50+rnd(70);incoming_msg();}
     if(stat.food){stat.food.t-=dt;if(stat.food.t<=0){stat.energy=Math.min(100,stat.energy+stat.food.e);say(`Привезли еду: ${stat.food.name}. Силы +${stat.food.e}`,'ok');stat.food=null;beep(660,.18);}}
     if(stat.lunch>0){stat.lunch-=dt;if(stat.lunch<=0){stat.energy=Math.min(100,stat.energy+65);say('Подкрепился.','ok');drawCounter();}}
     const slow=fever>0?0:(S.own.chair?.75:1)*(has('ficus')?.9:1)*(stat.lunch>0?.4:1);
-    if(!stat.cold&&total-time>360){
+    if(!cur&&!stat.cold&&total-time>360){
       stat.cold=true;const wanted=new Set([cur,...queue].filter(Boolean).flatMap(c=>c.parcels));
       let n=0;shelf=shelf.map(x=>x&&x.tag==='cold'&&!wanted.has(x)?(n++,null):x);
       if(n){fine(50*n);say(`Заморозка растаяла: ${n}`,'bad');drawRacks();}
     }
-    if(time<incAt&&!inc&&fever<=0){incAt=time-50-rnd(60);startIncident();}
-    if(inc&&fever<=0){if(stat.nap)inc.slept=true;inc.left-=real;if(inc.left<=0){const s=inc.slept,n=inc.d.name;solveIncident(false);if(s)overslept(n.toLowerCase());}}
-    slowBurn(real);
-    if(has('vasya')&&inc){solveIncident(true);}
+    if(!cur&&time<incAt&&!inc&&fever<=0){incAt=time-50-rnd(60);startIncident();}
+    if(!cur&&inc&&fever<=0){if(stat.nap)inc.slept=true;inc.left-=real;if(inc.left<=0){const s=inc.slept,n=inc.d.name;solveIncident(false);if(s)overslept(n.toLowerCase());}}
+    if(!cur){slowBurn(real);
+      if(S.day>=2&&!frozen&&fever<=0&&!has('router')&&chance(dt*.004*(ev.freezeM||1))){frozen=true;beep(220,.2);drawAlerts();}
+    }
+    if(!cur&&has('vasya')&&inc){solveIncident(true);}
     queue=queue.filter(c=>{if(c.pat>0)return true;lose(c);return false;});
     if(cur){
       const before=cur.age;cur.age+=dt;
@@ -1988,7 +1991,6 @@ function loop(now){
       if(cur.stage==='fit'){cur.wait-=dt;if(cur.wait<=0){if(chance(.5)){cur.stage='return';drawCounter();beep(300);}else{say('«Подошло, беру!»','ok');done(.02);}}}
       else{
         cur.pat-=dt*slow*(cur.kind==='rowdy'?1.6:cur.t?.dm||1);
-        if(S.day>=2&&!frozen&&fever<=0&&!has('router')&&chance(dt*.012*(ev.freezeM||1))){frozen=true;beep(220,.2);drawAlerts();}
         if(cur.pat<=0){lose(cur);nextClient();}
       }
     }

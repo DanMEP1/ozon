@@ -92,6 +92,7 @@ body.fever .panel{border-color:var(--hot);box-shadow:0 0 18px color-mix(in srgb,
 .mrow{display:flex;gap:8px}#mini .mrow button{flex:1;padding:18px 4px;font-size:17px}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mgrid.five{grid-template-columns:repeat(5,1fr)}.mgrid.two{grid-template-columns:1fr 1fr}#mini .mgrid button{padding:0;height:58px;font-size:24px}#mini .mgrid button.lit{background:var(--accent);transform:scale(1.06)}
 .mbig{font-size:64px;text-align:center;line-height:1.1;margin:0}
+.home{min-height:70vh;display:flex;flex-direction:column;justify-content:center;gap:18px;text-align:center}.home h1{font-size:clamp(34px,11vw,56px);line-height:1.1;margin:0 0 12px;text-wrap:balance}.home button{font-size:24px;padding:22px}
 .hearts{color:var(--hot);letter-spacing:2px;white-space:nowrap}
 .bignum{font-size:56px;font-weight:800;text-align:center;letter-spacing:6px;font-variant-numeric:tabular-nums}
 #range{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#range button{height:76px;font-size:34px;padding:0}
@@ -1789,8 +1790,9 @@ function hud(){
   $('pause').disabled=phase!=='shift';
   $('day').textContent=ev&&phase!=='menu'?`${RANKS[rankI()][1]} · ${ev.name} · Клиентов: ${phase==='shift'?need-left:0}${phase==='shift'?' из '+need:''} · Задание: ${goal.text} (${Math.min(goal.val(),goal.n)}/${goal.n}) · Серия ${S.streak}${RANKS[rankI()+1]?` · До должности «${RANKS[rankI()+1][1]}»: ${RANKS[rankI()+1][0]-S.total}`:''}`:'';
 }
-function store(v){try{v?localStorage.setItem('pvz-save',JSON.stringify(v)):localStorage.removeItem('pvz-save')}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem('pvz-save'));return v&&v.S&&Array.isArray(v.shelf)?v:null}catch(e){return null}}
+let saveKey='pvz-save'; // бесконечный режим; у сюжета свои файлы
+function store(v){try{v?localStorage.setItem(saveKey,JSON.stringify(v)):localStorage.removeItem(saveKey)}catch(e){}}
+function load(){try{const v=JSON.parse(localStorage.getItem(saveKey));return v&&v.S&&Array.isArray(v.shelf)?v:null}catch(e){return null}}
 
 function newCode(){
   const used=new Set([...shelf,...(incoming||[]),...(courier||[])].filter(Boolean).map(p=>p.code));
@@ -2144,7 +2146,31 @@ function gameOver(){
 }
 function reset(){S={day:1,money:0,rating:4.8,own:{},ach:[],total:0,streak:0,cats:0,teas:0,scams:0,incs:0,clean:0,five:0,seen:{},perks:{},offer:null,stars:0};inc=null;fever=0;flow=0;document.body.classList.remove('fever');shelf=Array(32).fill(null);incoming=[];courier=[];catI=-1;dark=0;}
 function menu(){
-  phase='menu';drawRacks();hud();const v=load();
+  phase='menu';saveKey='pvz-save';drawRacks();hud();
+  screen(`<div class="home"><h1>Смена в ПВЗ</h1><button id="story">Сюжет</button><button id="endless">Бесконечно</button><p class="foot">Фанатская игра, не связана с компанией Ozon.</p></div>`);
+  $('story').onclick=files;$('endless').onclick=endless;
+}
+const newGame=()=>{reset();startDay();};
+function resume(v){
+  reset();Object.assign(S,v.S);shelf=v.shelf;if(!S.offer)return startDay();
+  screen('<h2>Перед сменой</h2><div id="perks" class="perks"></div><button id="next">Начать смену</button>');drawPerks();$('next').onclick=startDay;
+}
+function endless(){
+  saveKey='pvz-save';const v=load();
+  if(!v)return newGame();
+  screen(`<h2>Бесконечный режим</h2><button id="cont">Продолжить: смена ${v.S.day}</button><button class="ghost" id="go">Начать заново</button><button class="ghost" id="back">← В меню</button>`);
+  $('cont').onclick=()=>resume(v);$('go').onclick=newGame;$('back').onclick=menu;
+}
+/* сюжет: сначала файл сохранения, потом предыстория */
+function files(){
+  const slot=n=>{saveKey='pvz-story-'+n;return load();};
+  screen(`<h2>Выбери файл сохранения</h2><div class="perks">${[1,2,3].map(n=>{const v=slot(n);return `<button class="ghost" data-f="${n}">Файл ${n}<small>${v?`Смена ${v.S.day} · ${v.S.money} ₽`:'Пусто'}</small></button>`;}).join('')}</div><button class="ghost" id="back">← В меню</button>`);
+  saveKey='pvz-save';
+  $('screen').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>backstory(+b.dataset.f));
+  $('back').onclick=menu;
+}
+function backstory(n){
+  saveKey='pvz-story-'+n;const v=load();
   ev=EVENTS2.find(e=>/Снег/.test(e.name));
   const demo=(name,id,x)=>person({skin:pick(SKIN),hair:pick(HAIR),shirt:pick(SHIRT),style:id==='granny'?2:0,id},x,104,.9,'idle');
   const art=room(demo('a','granny',130)+demo('b','santa',200)+demo('c','courier',275)+counterTop());ev=null;
@@ -2167,11 +2193,9 @@ function menu(){
   <li>Рейтинг ниже 4.0 означает увольнение.</li>
   </ul>
   ${v?`<button id="cont">Продолжить: смена ${v.S.day}</button>`:''}
-  <button id="go" ${v?'class="ghost"':''}>${v?'Начать заново':'Начать смену'}</button><button class="ghost" id="cat80">Что нового: ещё 80</button><p class="foot">Фанатская игра, не связана с компанией Ozon.</p>`);
-  $('go').onclick=()=>{reset();startDay();};
-  $('cat80').onclick=catalog;
-  if(v)$('cont').onclick=()=>{reset();Object.assign(S,v.S);shelf=v.shelf;if(!S.offer)return startDay();
-    screen('<h2>Перед сменой</h2><div id="perks" class="perks"></div><button id="next">Начать смену</button>');drawPerks();$('next').onclick=startDay;};
+  <button id="go" ${v?'class="ghost"':''}>${v?'Начать файл заново':'Начать смену'}</button><button class="ghost" id="back">← К файлам</button>`);
+  $('go').onclick=newGame;$('back').onclick=files;
+  if(v)$('cont').onclick=()=>resume(v);
 }
 
 $('mute').onclick=e=>{sound=!sound;e.target.textContent=sound?'Звук вкл':'Звук выкл';};

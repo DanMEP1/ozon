@@ -2197,7 +2197,7 @@ function files(mode){
   const slot=n=>{saveKey=slotKey(mode,n);return load();};
   screen(`<h2>${mode==='story'?'Сюжет':'Бесконечно'}: выбери файл</h2><div class="perks">${[1,2,3].map(n=>{const v=slot(n);return `<button class="ghost" data-f="${n}">Файл ${n}<small>${v?`Смена ${v.S.day} · ${v.S.money} ₽`:'Пусто'}</small></button>`;}).join('')}</div><button class="ghost" id="back">← В меню</button>`);
   saveKey='pvz-save';
-  $('screen').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>(mode==='story'?backstory:endless)(+b.dataset.f));
+  $('screen').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>(mode==='story'?storyMenu:endless)(+b.dataset.f));
   $('back').onclick=menu;
 }
 function endless(n){
@@ -2207,6 +2207,45 @@ function endless(n){
   $('cont').onclick=()=>resume(v);$('go').onclick=newGame;$('back').onclick=()=>files('endless');
 }
 /* сюжет: сначала файл сохранения, потом предыстория */
+function storyMenu(n){
+  screen(`<h2>Сюжет: файл ${n}</h2><div class="home" style="min-height:0"><button id="heist">Ограбление</button><button id="work">Работа</button></div><button class="ghost" id="back">← К файлам</button>`);
+  $('heist').onclick=()=>heist(n);$('work').onclick=()=>backstory(n);$('back').onclick=()=>files('story');
+}
+/* --- ограбление: цель, несколько испытаний, не больше одной ошибки --- */
+const HEIST=[
+ {id:'stall',name:'Ларёк с самсой',icon:'🥟',loot:800,note:'Легко. Касса и сейф с выручкой.',steps:['door','nobags']},
+ {id:'rival',name:'Пункт-конкурент',icon:'📦',loot:2500,note:'Охрана, сигнализация и свой сервер.',steps:['door','fuses','reboot']},
+ {id:'depot',name:'Склад на окраине',icon:'🏭',loot:6000,note:'Всё сразу. Одна ошибка допустима, вторая нет.',steps:['door','fuses','audit','reboot']}
+];
+const heistKey=n=>'pvz-heist-'+n;
+const heistLoad=n=>{try{return JSON.parse(localStorage.getItem(heistKey(n)))||{loot:0,wins:0,caught:0}}catch(e){return {loot:0,wins:0,caught:0}}};
+const heistSave=(n,v)=>{try{localStorage.setItem(heistKey(n),JSON.stringify(v))}catch(e){}};
+function heist(n){
+  const d=heistLoad(n);
+  screen(`<h2>Ограбление</h2><p>Добыча в файле: <b>${d.loot} ₽</b> · удач ${d.wins} · провалов ${d.caught}</p><p>Выбери цель. Каждое испытание это мини-игра, и на весь налёт даётся одна ошибка.</p><div class="perks">${HEIST.map((t,i)=>`<button class="ghost" data-t="${i}">${t.icon} ${t.name}<small>${t.note} Куш: ${t.loot} ₽ · этапов: ${t.steps.length}</small></button>`).join('')}</div><button class="ghost" id="back">← В меню сюжета</button>`);
+  $('screen').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>heistRun(n,HEIST[+b.dataset.t]));
+  $('back').onclick=()=>storyMenu(n);
+}
+function heistRun(n,t){
+  let k=0,strikes=0;
+  const end=win=>{
+    const d=heistLoad(n);if(win){d.loot+=t.loot;d.wins++;confetti(60);}else d.caught++;heistSave(n,d);
+    screen(`<h2>${win?'Дело сделано':'Тебя поймали'}</h2><p>${win?`Ты вышел с ${t.loot} ₽ и без хвоста.${strikes?' Один раз чуть не попался.':' Чисто, как у профессионала.'}`:'Сработала сигнализация. Добычи нет, пришлось бежать.'}</p><p>Всего добыто: <b>${d.loot} ₽</b></p><button id="again">Ещё одно дело</button><button class="ghost" id="back">← В меню сюжета</button>`);
+    $('again').onclick=()=>heist(n);$('back').onclick=()=>storyMenu(n);
+  };
+  const step=()=>{
+    if(k>=t.steps.length)return end(true);
+    const id=t.steps[k];
+    screen(`<h2>${t.icon} ${t.name}</h2><p>Этап ${k+1} из ${t.steps.length}. Ошибок осталось: <b>${1-strikes}</b>.</p><button id="go">Приступить: ${MINI[id].t}</button>`);
+    $('go').onclick=()=>{
+      playMini(id,win=>{
+        if(!win){strikes++;beep(150,.3);if(strikes>1)return end(false);}
+        k++;step();
+      });
+    };
+  };
+  step();
+}
 function backstory(n){
   saveKey=slotKey('story',n);const v=load();
   ev=EVENTS2.find(e=>/Снег/.test(e.name));
@@ -2232,7 +2271,7 @@ function backstory(n){
   </ul>
   ${v?`<button id="cont">Продолжить: смена ${v.S.day}</button>`:''}
   <button id="go" ${v?'class="ghost"':''}>${v?'Начать файл заново':'Начать смену'}</button><button class="ghost" id="back">← К файлам</button>`);
-  $('go').onclick=newGame;$('back').onclick=()=>files('story');
+  $('go').onclick=newGame;$('back').onclick=()=>storyMenu(n);
   if(v)$('cont').onclick=()=>resume(v);
 }
 

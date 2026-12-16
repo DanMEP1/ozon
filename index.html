@@ -2184,7 +2184,7 @@ function cover(){
 function menu(){
   phase='menu';saveKey='pvz-save';drawRacks();hud();
   screen(`<div class="home"><h1>Смена в ПВЗ</h1>${cover()}<button id="story">Сюжет</button><button id="endless">Бесконечно</button><button class="ghost" id="opts">⚙ Настройки</button><p class="foot">Фанатская игра, не связана с компанией Ozon.</p></div>`);
-  $('story').onclick=()=>files('story');$('endless').onclick=()=>files('endless');$('opts').onclick=settings;
+  $('story').onclick=storyMenu;$('endless').onclick=()=>files('endless');$('opts').onclick=settings;
 }
 const newGame=()=>{reset();startDay();};
 function resume(v){
@@ -2194,11 +2194,15 @@ function resume(v){
 /* три файла в каждом режиме; первый бесконечный — это прежнее сохранение */
 const slotKey=(mode,n)=>mode==='story'?'pvz-story-'+n:n===1?'pvz-save':'pvz-save-'+n;
 function files(mode){
-  const slot=n=>{saveKey=slotKey(mode,n);return load();};
-  screen(`<h2>${mode==='story'?'Сюжет':'Бесконечно'}: выбери файл</h2><div class="perks">${[1,2,3].map(n=>{const v=slot(n);return `<button class="ghost" data-f="${n}">Файл ${n}<small>${v?`Смена ${v.S.day} · ${v.S.money} ₽`:'Пусто'}</small></button>`;}).join('')}</div><button class="ghost" id="back">← В меню</button>`);
+  const name={story:'Работа',heist:'Ограбление ПВЗ',endless:'Бесконечно'}[mode];
+  const info=n=>{
+    if(mode==='heist'){const d=heistLoad(n);return d.wins+d.caught?`Добыча ${d.loot} ₽ · налётов ${d.wins+d.caught}`:'Пусто';}
+    saveKey=slotKey(mode,n);const v=load();return v?`Смена ${v.S.day} · ${v.S.money} ₽`:'Пусто';
+  };
+  screen(`<h2>${name}: выбери файл</h2><div class="perks">${[1,2,3].map(n=>`<button class="ghost" data-f="${n}">Файл ${n}<small>${info(n)}</small></button>`).join('')}</div><button class="ghost" id="back">← Назад</button>`);
   saveKey='pvz-save';
-  $('screen').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>(mode==='story'?storyMenu:endless)(+b.dataset.f));
-  $('back').onclick=menu;
+  $('screen').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>({story:backstory,heist:heist,endless:endless})[mode](+b.dataset.f));
+  $('back').onclick=mode==='endless'?menu:storyMenu;
 }
 function endless(n){
   saveKey=slotKey('endless',n);const v=load();
@@ -2207,31 +2211,31 @@ function endless(n){
   $('cont').onclick=()=>resume(v);$('go').onclick=newGame;$('back').onclick=()=>files('endless');
 }
 /* сюжет: сначала файл сохранения, потом предыстория */
-function storyMenu(n){
-  screen(`<h2>Сюжет: файл ${n}</h2><div class="home" style="min-height:0"><button id="heist">Ограбление</button><button id="work">Работа</button></div><button class="ghost" id="back">← К файлам</button>`);
-  $('heist').onclick=()=>heist(n);$('work').onclick=()=>backstory(n);$('back').onclick=()=>files('story');
+function storyMenu(){
+  screen(`<h2>Сюжет</h2><div class="home" style="min-height:0"><button id="heist">Ограбление</button><button id="work">Работа</button></div><button class="ghost" id="back">← В меню</button>`);
+  $('heist').onclick=()=>files('heist');$('work').onclick=()=>files('story');$('back').onclick=menu;
 }
 /* --- ограбление: цель, несколько испытаний, не больше одной ошибки --- */
 const HEIST=[
- {id:'stall',name:'Ларёк с самсой',icon:'🥟',loot:800,note:'Легко. Касса и сейф с выручкой.',steps:['door','nobags']},
- {id:'rival',name:'Пункт-конкурент',icon:'📦',loot:2500,note:'Охрана, сигнализация и свой сервер.',steps:['door','fuses','reboot']},
- {id:'depot',name:'Склад на окраине',icon:'🏭',loot:6000,note:'Всё сразу. Одна ошибка допустима, вторая нет.',steps:['door','fuses','audit','reboot']}
+ {id:'small',name:'ПВЗ у метро',icon:'🚇',loot:800,note:'Маленький пункт, одна касса и дверь.',steps:['door','nobags']},
+ {id:'mall',name:'ПВЗ в торговом центре',icon:'🏬',loot:2500,note:'Охрана, сигнализация и сервер заказов.',steps:['door','fuses','reboot']},
+ {id:'hub',name:'Главный ПВЗ района',icon:'📦',loot:6000,note:'Сейф, склад и камеры. Одна ошибка допустима, вторая нет.',steps:['door','fuses','audit','reboot']}
 ];
 const heistKey=n=>'pvz-heist-'+n;
 const heistLoad=n=>{try{return JSON.parse(localStorage.getItem(heistKey(n)))||{loot:0,wins:0,caught:0}}catch(e){return {loot:0,wins:0,caught:0}}};
 const heistSave=(n,v)=>{try{localStorage.setItem(heistKey(n),JSON.stringify(v))}catch(e){}};
 function heist(n){
   const d=heistLoad(n);
-  screen(`<h2>Ограбление</h2><p>Добыча в файле: <b>${d.loot} ₽</b> · удач ${d.wins} · провалов ${d.caught}</p><p>Выбери цель. Каждое испытание это мини-игра, и на весь налёт даётся одна ошибка.</p><div class="perks">${HEIST.map((t,i)=>`<button class="ghost" data-t="${i}">${t.icon} ${t.name}<small>${t.note} Куш: ${t.loot} ₽ · этапов: ${t.steps.length}</small></button>`).join('')}</div><button class="ghost" id="back">← В меню сюжета</button>`);
+  screen(`<h2>Ограбление ПВЗ</h2><p>Добыча в файле: <b>${d.loot} ₽</b> · удач ${d.wins} · провалов ${d.caught}</p><p>Выбери пункт выдачи. Каждое испытание это мини-игра, и на весь налёт даётся одна ошибка.</p><div class="perks">${HEIST.map((t,i)=>`<button class="ghost" data-t="${i}">${t.icon} ${t.name}<small>${t.note} Куш: ${t.loot} ₽ · этапов: ${t.steps.length}</small></button>`).join('')}</div><button class="ghost" id="back">← К файлам</button>`);
   $('screen').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>heistRun(n,HEIST[+b.dataset.t]));
-  $('back').onclick=()=>storyMenu(n);
+  $('back').onclick=()=>files('heist');
 }
 function heistRun(n,t){
   let k=0,strikes=0;
   const end=win=>{
     const d=heistLoad(n);if(win){d.loot+=t.loot;d.wins++;confetti(60);}else d.caught++;heistSave(n,d);
-    screen(`<h2>${win?'Дело сделано':'Тебя поймали'}</h2><p>${win?`Ты вышел с ${t.loot} ₽ и без хвоста.${strikes?' Один раз чуть не попался.':' Чисто, как у профессионала.'}`:'Сработала сигнализация. Добычи нет, пришлось бежать.'}</p><p>Всего добыто: <b>${d.loot} ₽</b></p><button id="again">Ещё одно дело</button><button class="ghost" id="back">← В меню сюжета</button>`);
-    $('again').onclick=()=>heist(n);$('back').onclick=()=>storyMenu(n);
+    screen(`<h2>${win?'Дело сделано':'Тебя поймали'}</h2><p>${win?`Ты вышел с ${t.loot} ₽ и без хвоста.${strikes?' Один раз чуть не попался.':' Чисто, как у профессионала.'}`:'Сработала сигнализация. Добычи нет, пришлось бежать.'}</p><p>Всего добыто: <b>${d.loot} ₽</b></p><button id="again">Ещё одно дело</button><button class="ghost" id="back">← К файлам</button>`);
+    $('again').onclick=()=>heist(n);$('back').onclick=()=>files('heist');
   };
   const step=()=>{
     if(k>=t.steps.length)return end(true);
@@ -2271,7 +2275,7 @@ function backstory(n){
   </ul>
   ${v?`<button id="cont">Продолжить: смена ${v.S.day}</button>`:''}
   <button id="go" ${v?'class="ghost"':''}>${v?'Начать файл заново':'Начать смену'}</button><button class="ghost" id="back">← К файлам</button>`);
-  $('go').onclick=newGame;$('back').onclick=()=>storyMenu(n);
+  $('go').onclick=newGame;$('back').onclick=()=>files('story');
   if(v)$('cont').onclick=()=>resume(v);
 }
 

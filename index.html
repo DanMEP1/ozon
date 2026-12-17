@@ -95,6 +95,13 @@ body.fever .panel{border-color:var(--hot);box-shadow:0 0 18px color-mix(in srgb,
 .home{min-height:70vh;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}.home h1{font-size:clamp(34px,11vw,56px);line-height:1.1;margin:0 0 12px;text-wrap:balance}.home button{font-size:22px;padding:18px}.home #opts{font-size:18px;padding:12px}
 .set{display:flex;flex-direction:column;gap:6px}.set>div{display:flex;gap:6px}.set button{flex:1;padding:12px 4px;min-width:0}.wrap .set button.on,.set button.on{background:var(--accent);color:var(--on-accent)}
 .noanim *,.noanim *::before,.noanim *::after{animation:none!important;transition:none!important}
+.hcv{display:block;width:100%;max-width:440px;margin:0 auto;border-radius:12px;border:2px solid var(--line);touch-action:none;background:#0b0f26}
+.hhud{display:flex;align-items:center;gap:12px;font-size:18px}.hal{flex:1;height:14px;border-radius:7px;background:var(--rack);border:1px solid var(--line);overflow:hidden}.hal i{display:block;height:100%;width:0;background:var(--good)}
+.hint{margin:0;text-align:center;min-height:1.4em;font-weight:700}
+.hctl{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}.hpad{display:grid;grid-template-columns:repeat(3,56px);grid-template-areas:'. u .' 'l d r';gap:6px}.hpad button{width:56px;height:56px;padding:0;font-size:22px;touch-action:none;user-select:none}
+.hpad [data-d=up]{grid-area:u}.hpad [data-d=left]{grid-area:l}.hpad [data-d=down]{grid-area:d}.hpad [data-d=right]{grid-area:r}
+.hact{display:flex;flex-direction:column;gap:6px;min-width:130px}
+.perks button.on{background:var(--accent);color:var(--on-accent)}
 .hearts{color:var(--hot);letter-spacing:2px;white-space:nowrap}
 .bignum{font-size:56px;font-weight:800;text-align:center;letter-spacing:6px;font-variant-numeric:tabular-nums}
 #range{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#range button{height:76px;font-size:34px;padding:0}
@@ -2216,39 +2223,232 @@ function storyMenu(){
   $('heist').onclick=()=>files('heist');$('work').onclick=()=>files('story');$('back').onclick=menu;
 }
 /* --- ограбление: цель, несколько испытаний, не больше одной ошибки --- */
-const HEIST=[
- {id:'small',name:'ПВЗ у метро',icon:'🚇',loot:800,note:'Маленький пункт, одна касса и дверь.',steps:['door','nobags']},
- {id:'mall',name:'ПВЗ в торговом центре',icon:'🏬',loot:2500,note:'Охрана, сигнализация и сервер заказов.',steps:['door','fuses','reboot']},
- {id:'hub',name:'Главный ПВЗ района',icon:'📦',loot:6000,note:'Сейф, склад и камеры. Одна ошибка допустима, вторая нет.',steps:['door','fuses','audit','reboot']}
+/* --- ограбление ПВЗ: стелс на карте, охрана, камеры, сейф, побег --- */
+const HL=[
+ {rows:['###############','#V.....r.r.r.b#','#......r.r.r..#','#.............#','#..r.r.r....b.#','#..r.r.r......#','#.............#','#######D#######','...............','...............','...............'],
+  guards:[{p:[[2,3],[12,3],[12,6],[2,6]],sp:1.5}],cams:[],safe:600,par:100},
+ {rows:['###############','#T..r.r.r....V#','#...r.r.r.....#','#.b...........#','#...r.r.r.....#','#...r.r.r...b.#','#.b...........#','#######D#######','...............','...............','...............'],
+  guards:[{p:[[2,3],[13,3],[13,6],[2,6]],sp:1.5}],cams:[{x:3,y:.6,a:90,amp:40,sw:.8,ph:0},{x:11,y:.6,a:90,amp:40,sw:.8,ph:2}],safe:1500,par:300},
+ {rows:['###############','#T..r.r.r.#V.b#','#...r.r.r.#...#','#.b.......##d##','#...r.r.r.....#','#...r.r.r...b.#','#.b...........#','#######D#######','...............','...............','...............'],
+  guards:[{p:[[1,3],[9,3],[9,6],[1,6]],sp:1.6},{p:[[10,4],[13,4],[13,6],[10,6]],sp:1.4}],cams:[{x:5,y:.6,a:90,amp:40,sw:.8,ph:0},{x:12,y:.6,a:90,amp:35,sw:1,ph:1}],safe:3500,par:625}
 ];
+const HEIST=[
+ {id:'small',name:'ПВЗ у метро',icon:'🚇',lvl:0,note:'Один охранник, камер нет. Сейф в углу.'},
+ {id:'mall',name:'ПВЗ в торговом центре',icon:'🏬',lvl:1,note:'Охранник, две камеры и терминал, который их отключает.'},
+ {id:'hub',name:'Главный ПВЗ района',icon:'📦',lvl:2,note:'Два охранника, камеры и сейф в запертом хранилище.'}
+];
+const heistTotal=t=>{const L=HL[t.lvl];return L.safe+L.par*L.rows.join('').split('b').length-L.par;};
+const GEAR=[['pick','🔑 Отмычка','Двери открываются сразу, без мини-игры'],['jam','📡 Глушилка','Камеры слепнут на 12 секунд (один раз)'],['smoke','💨 Дымовая шашка','Охрана теряется на 6 секунд (один раз)'],['socks','🧦 Мягкие носки','Тебя замечают медленнее и с меньшего расстояния']];
 const heistKey=n=>'pvz-heist-'+n;
 const heistLoad=n=>{try{return JSON.parse(localStorage.getItem(heistKey(n)))||{loot:0,wins:0,caught:0}}catch(e){return {loot:0,wins:0,caught:0}}};
 const heistSave=(n,v)=>{try{localStorage.setItem(heistKey(n),JSON.stringify(v))}catch(e){}};
 function heist(n){
   const d=heistLoad(n);
-  screen(`<h2>Ограбление ПВЗ</h2><p>Добыча в файле: <b>${d.loot} ₽</b> · удач ${d.wins} · провалов ${d.caught}</p><p>Выбери пункт выдачи. Каждое испытание это мини-игра, и на весь налёт даётся одна ошибка.</p><div class="perks">${HEIST.map((t,i)=>`<button class="ghost" data-t="${i}">${t.icon} ${t.name}<small>${t.note} Куш: ${t.loot} ₽ · этапов: ${t.steps.length}</small></button>`).join('')}</div><button class="ghost" id="back">← К файлам</button>`);
-  $('screen').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>heistRun(n,HEIST[+b.dataset.t]));
+  screen(`<h2>Ограбление ПВЗ</h2><p>Добыча в файле: <b>${d.loot} ₽</b> · удач ${d.wins} · провалов ${d.caught}</p><p>Выбери пункт выдачи. Проберись внутрь, вскрой сейф, забери посылки и уйди незамеченным.</p><div class="perks">${HEIST.map((t,i)=>`<button class="ghost" data-t="${i}">${t.icon} ${t.name}<small>${t.note} Куш до ${heistTotal(t)} ₽</small></button>`).join('')}</div><button class="ghost" id="back">← К файлам</button>`);
+  $('screen').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>heistPlan(n,HEIST[+b.dataset.t]));
   $('back').onclick=()=>files('heist');
 }
-function heistRun(n,t){
-  let k=0,strikes=0;
-  const end=win=>{
-    const d=heistLoad(n);if(win){d.loot+=t.loot;d.wins++;confetti(60);}else d.caught++;heistSave(n,d);
-    screen(`<h2>${win?'Дело сделано':'Тебя поймали'}</h2><p>${win?`Ты вышел с ${t.loot} ₽ и без хвоста.${strikes?' Один раз чуть не попался.':' Чисто, как у профессионала.'}`:'Сработала сигнализация. Добычи нет, пришлось бежать.'}</p><p>Всего добыто: <b>${d.loot} ₽</b></p><button id="again">Ещё одно дело</button><button class="ghost" id="back">← К файлам</button>`);
-    $('again').onclick=()=>heist(n);$('back').onclick=()=>files('heist');
+function heistPlan(n,t){
+  const L=HL[t.lvl],pick=new Set();
+  const draw=()=>{
+    screen(`<h2>${t.icon} ${t.name}</h2><p>Охранников: <b>${L.guards.length}</b> · камер: <b>${L.cams.length}</b> · куш до <b>${heistTotal(t)} ₽</b>.</p><p>Возьми с собой два предмета.</p><div class="perks">${GEAR.map(g=>`<button class="ghost${pick.has(g[0])?' on':''}" aria-pressed="${pick.has(g[0])}" data-g="${g[0]}">${g[1]}<small>${g[2]}</small></button>`).join('')}</div><button id="go" ${pick.size===2?'':'disabled'}>На дело</button><button class="ghost" id="back">← К целям</button>`);
+    $('screen').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;if(pick.has(k))pick.delete(k);else if(pick.size<2)pick.add(k);beep(600);draw();});
+    $('go').onclick=()=>heistRun(n,t,new Set(pick));$('back').onclick=()=>heist(n);
   };
-  const step=()=>{
-    if(k>=t.steps.length)return end(true);
-    const id=t.steps[k];
-    screen(`<h2>${t.icon} ${t.name}</h2><p>Этап ${k+1} из ${t.steps.length}. Ошибок осталось: <b>${1-strikes}</b>.</p><button id="go">Приступить: ${MINI[id].t}</button>`);
-    $('go').onclick=()=>{
-      playMini(id,win=>{
-        if(!win){strikes++;beep(150,.3);if(strikes>1)return end(false);}
-        k++;step();
-      });
-    };
+  draw();
+}
+let HG=null;
+const hNorm=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
+const hSolid=(x,y)=>{const c=Math.floor(x),r=Math.floor(y);if(c<0||r<0||c>=15||r>=11)return true;const ch=HG.grid[r][c];return ch==='#'||ch==='r'||((ch==='D'||ch==='d')&&!HG.doors[ch]);};
+function hLos(ax,ay,bx,by){const d=Math.hypot(bx-ax,by-ay),n=Math.ceil(d/.15);for(let i=1;i<n;i++){if(hSolid(ax+(bx-ax)*i/n,ay+(by-ay)*i/n))return false;}return true;}
+function hSees(o,face,range,half){
+  const p=HG.p,dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy);
+  if(d>range*(HG.gear.has('socks')?.8:1))return false;
+  if(d>1&&Math.abs(hNorm(Math.atan2(dy,dx)-face))>half)return false;
+  return hLos(o.x,o.y,p.x,p.y);
+}
+function hBfs(sx,sy,tx,ty){
+  const k=(x,y)=>y*15+x,prev=new Map([[k(sx,sy),-1]]),q=[[sx,sy]];
+  while(q.length){const [x,y]=q.shift();if(x===tx&&y===ty)break;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(prev.has(k(nx,ny))||hSolid(nx+.5,ny+.5))continue;prev.set(k(nx,ny),k(x,y));q.push([nx,ny]);}}
+  if(!prev.has(k(tx,ty)))return [];
+  const out=[];let c=k(tx,ty);while(c!==-1&&c!==k(sx,sy)){out.push([c%15+.5,Math.floor(c/15)+.5]);c=prev.get(c);}return out.reverse();
+}
+function heistRun(n,t,gear){
+  const L=HL[t.lvl];
+  screen(`<h2>${t.icon} ${t.name}</h2><div class="hhud"><span>💰 <b id="hLoot">0</b> ₽</span><span class="hal"><i id="hAl"></i></span></div><p class="gs" id="hObj"></p><canvas id="hc" class="hcv" width="720" height="528" aria-label="Карта пункта выдачи, вид сверху"></canvas><p class="hint" id="hHint">&nbsp;</p>
+  <div class="hctl"><div class="hpad"><button data-d="up" aria-label="Вверх">▲</button><button data-d="left" aria-label="Влево">◀</button><button data-d="down" aria-label="Вниз">▼</button><button data-d="right" aria-label="Вправо">▶</button></div>
+  <div class="hact"><button id="hAct">Действие</button>${gear.has('jam')?'<button class="ghost" id="hJam">📡 Глушилка</button>':''}${gear.has('smoke')?'<button class="ghost" id="hSmoke">💨 Шашка</button>':''}</div></div>
+  <p class="gs">Стрелки или WASD, действие: E или пробел.</p><button class="ghost" id="hQuit">Отступить</button>`);
+  const cv=$('hc');
+  HG={n,t,L,gear,ctx:cv.getContext('2d'),grid:L.rows.map(r=>r.split('')),doors:{D:false,d:false},
+    p:{x:7.5,y:9.6,f:-Math.PI/2,w:0},keys:{},guards:L.guards.map(g=>({x:g.p[0][0]+.5,y:g.p[0][1]+.5,wp:1,wait:0,face:0,sp:g.sp,path:g.p.map(q=>[q[0]+.5,q[1]+.5]),mode:'patrol',seen:0,lost:0,route:[],rt:0,stun:0})),
+    cams:L.cams.map(c=>({...c,face:c.a*Math.PI/180})),camOff:0,alert:0,maxAl:0,loot:0,safeOpen:false,parcels:[],entered:false,time:0,fx:[],end:0,over:false,uses:{jam:gear.has('jam')?1:0,smoke:gear.has('smoke')?1:0},hint:null};
+  HG.grid.forEach((row,r)=>row.forEach((ch,c)=>{if(ch==='b')HG.parcels.push({x:c+.5,y:r+.5,got:false});}));
+  const G=HG,dirs={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};
+  const kd=e=>{if(HG!==G)return;if(dirs[e.key]){G.keys[dirs[e.key]]=true;e.preventDefault();}else if(e.key==='e'||e.key==='E'||e.key===' '||e.key==='Enter'){if(e.target.tagName!=='BUTTON'||e.key!=='Enter'){e.preventDefault();hAct();}}};
+  const ku=e=>{if(dirs[e.key])G.keys[dirs[e.key]]=false;};
+  addEventListener('keydown',kd);addEventListener('keyup',ku);G.off=()=>{removeEventListener('keydown',kd);removeEventListener('keyup',ku);};
+  $('screen').querySelectorAll('[data-d]').forEach(b=>{const k=b.dataset.d,on=e=>{e.preventDefault();G.keys[k]=true;},off=()=>G.keys[k]=false;b.onpointerdown=on;b.onpointerup=off;b.onpointerleave=off;b.onpointercancel=off;b.oncontextmenu=e=>e.preventDefault();});
+  $('hAct').onclick=hAct;
+  if($('hJam'))$('hJam').onclick=()=>{if(!G.uses.jam||G.over)return;G.uses.jam=0;G.camOff=12;hFx('Камеры ослепли','#7fd3ee');beep(500,.2);$('hJam').disabled=true;};
+  if($('hSmoke'))$('hSmoke').onclick=()=>{if(!G.uses.smoke||G.over)return;G.uses.smoke=0;G.guards.forEach(g=>g.stun=6);hFx('Охрана в дыму','#cfd5e8');beep(200,.3);$('hSmoke').disabled=true;};
+  $('hQuit').onclick=()=>{heistStop();heist(n);};
+  let last=performance.now();
+  const frame=now=>{
+    if(HG!==G||!cv.isConnected){G.off();if(HG===G)HG=null;return;}
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    if(!miniG&&!G.over)hUpdate(dt);else if(G.over)hUpdateEnd(dt);
+    if(HG!==G)return;
+    hDraw();requestAnimationFrame(frame);
   };
-  step();
+  requestAnimationFrame(frame);
+}
+function heistStop(){if(HG){HG.off?.();HG=null;}}
+const hFx=(text,color='#fff',x=HG.p.x,y=HG.p.y)=>HG.fx.push({text,color,x,y,t:0});
+function hNear(){
+  const G=HG,p=G.p,list=[];
+  if(!G.doors.D)list.push({k:'D',x:7.5,y:7.5,t:'Вскрыть входную дверь'});
+  G.grid.forEach((row,r)=>row.forEach((ch,c)=>{
+    if(ch==='T')list.push({k:'T',x:c+.5,y:r+.5,t:'Взломать терминал: камеры отключатся'});
+    if(ch==='V'&&!G.safeOpen)list.push({k:'V',x:c+.5,y:r+.5,t:'Вскрыть сейф'});
+    if(ch==='d'&&!G.doors.d)list.push({k:'d',x:c+.5,y:r+.5,t:'Вскрыть дверь хранилища'});
+  }));
+  return list.map(o=>({...o,d:Math.hypot(o.x-p.x,o.y-p.y)})).filter(o=>o.d<1.6).sort((a,b)=>a.d-b.d)[0]||null;
+}
+function hNoise(v){const G=HG;G.alert=Math.min(99,G.alert+v);G.maxAl=Math.max(G.maxAl,G.alert);hFx('Шум!','#ff6a6a');beep(140,.25);}
+function hAct(){
+  const G=HG;if(!G||G.over||miniG)return;const o=hNear();if(!o)return;
+  const go=(id,win)=>playMini(id,w=>{if(HG!==G)return;if(w)win();else hNoise(35);});
+  if(o.k==='D'||o.k==='d'){const open=()=>{G.doors[o.k]=true;hFx('Открыто','#9be7b0',o.x,o.y);beep(700,.1);};if(G.gear.has('pick'))open();else go('door',open);}
+  if(o.k==='T')go('reboot',()=>{G.camOff=25;hFx('Камеры отключены','#7fd3ee');beep(900,.15);});
+  if(o.k==='V')go('fuses',()=>{G.safeOpen=true;G.loot+=G.L.safe;hFx('+'+G.L.safe+' ₽','#ffd23f',o.x,o.y);beep(1000,.2);confetti(30);});
+}
+function hMove(dx,dy){
+  const G=HG,p=G.p,r=.28;
+  const ok=(x,y)=>!hSolid(x-r,y-r)&&!hSolid(x+r,y-r)&&!hSolid(x-r,y+r)&&!hSolid(x+r,y+r);
+  if(ok(p.x+dx,p.y))p.x+=dx;if(ok(p.x,p.y+dy))p.y+=dy;
+}
+function hUpdate(dt){
+  const G=HG,p=G.p,k=G.keys;G.time+=dt;
+  let ax=(k.right?1:0)-(k.left?1:0),ay=(k.down?1:0)-(k.up?1:0);
+  if(ax||ay){const m=Math.hypot(ax,ay);hMove(ax/m*3.2*dt,ay/m*3.2*dt);p.f=Math.atan2(ay,ax);p.w+=dt*10;}
+  if(p.y<7)G.entered=true;
+  G.parcels.forEach(c=>{if(!c.got&&Math.hypot(c.x-p.x,c.y-p.y)<.6){c.got=true;G.loot+=G.L.par;hFx('+'+G.L.par+' ₽','#ffd23f',c.x,c.y);beep(800,.08);}});
+  G.hint=hNear();
+  G.camOff=Math.max(0,G.camOff-dt);
+  let rate=0;const mult=G.gear.has('socks')?.6:1;
+  G.cams.forEach(c=>{c.face=(c.a+c.amp*Math.sin(G.time*c.sw+c.ph))*Math.PI/180;if(!G.camOff&&hSees({x:c.x,y:c.y},c.face,6,26*Math.PI/180))rate=Math.max(rate,45);});
+  for(const g of G.guards){
+    g.stun=Math.max(0,g.stun-dt);
+    if(g.stun>0){g.seen=0;continue;}
+    const sees=hSees(g,g.face,4.6,34*Math.PI/180);
+    if(sees){rate=Math.max(rate,60);g.seen+=dt;g.lost=0;if(g.seen>.6&&g.mode!=='chase'){g.mode='chase';hFx('!','#ff4d5e',g.x,g.y-.6);beep(300,.15);}}
+    else{g.seen=Math.max(0,g.seen-dt);if(g.mode==='chase'){g.lost+=dt;if(g.lost>3.5){g.mode='return';g.route=[];}}}
+    let tx,ty,sp=g.sp;
+    if(g.mode==='patrol'){
+      if(g.wait>0){g.wait-=dt;continue;}
+      const w=g.path[g.wp];tx=w[0];ty=w[1];
+      if(Math.hypot(tx-g.x,ty-g.y)<.1){g.wp=(g.wp+1)%g.path.length;g.wait=.7;continue;}
+    }else{
+      g.rt-=dt;
+      const target=g.mode==='chase'?[p.x,p.y]:g.path[g.wp];
+      if(g.rt<=0||!g.route.length){g.route=hBfs(Math.floor(g.x),Math.floor(g.y),Math.floor(target[0]),Math.floor(target[1]));g.rt=.3;}
+      sp=g.sp*(g.mode==='chase'?1.45:1.1);
+      const nx=g.route[0];
+      if(!nx){if(g.mode==='return'&&Math.hypot(target[0]-g.x,target[1]-g.y)<.8)g.mode='patrol';else if(g.mode==='chase'){tx=p.x;ty=p.y;}else continue;}
+      else{tx=nx[0];ty=nx[1];if(Math.hypot(tx-g.x,ty-g.y)<.12)g.route.shift();}
+      if(g.mode==='return'&&Math.hypot(target[0]-g.x,target[1]-g.y)<.2){g.mode='patrol';}
+    }
+    if(tx===undefined)continue;
+    const d=Math.hypot(tx-g.x,ty-g.y)||1,step=Math.min(d,sp*dt);
+    g.x+=(tx-g.x)/d*step;g.y+=(ty-g.y)/d*step;
+    g.face+=hNorm(Math.atan2(ty-g.y,tx-g.x)-g.face)*Math.min(1,dt*9);
+    if(g.mode==='chase')g.face+=hNorm(Math.atan2(p.y-g.y,p.x-g.x)-g.face)*Math.min(1,dt*6);
+    if(Math.hypot(p.x-g.x,p.y-g.y)<.65)return hCaught('Охранник схватил тебя');
+  }
+  const was=G.alert;
+  G.alert=rate?Math.min(100,G.alert+rate*mult*dt):Math.max(0,G.alert-14*dt);
+  G.maxAl=Math.max(G.maxAl,G.alert);
+  if(rate&&Math.floor(was/12)!==Math.floor(G.alert/12))beep(300+G.alert*6,.05);
+  if(G.alert>=100)return hCaught('Сработала тревога');
+  if(G.entered&&p.y>=8.3){G.over=true;G.win=true;G.end=0;}
+  G.fx.forEach(f=>{f.t+=dt;f.y-=dt*.7;});G.fx=G.fx.filter(f=>f.t<1.4);
+  const al=$('hAl'),lo=$('hLoot'),ob=$('hObj'),hi=$('hHint');
+  if(al){al.style.width=G.alert+'%';al.style.background=G.alert>66?'var(--hot)':G.alert>33?'var(--warn)':'var(--good)';}
+  if(lo)lo.textContent=G.loot;
+  if(ob)ob.textContent=!G.entered?'Вскрой входную дверь и проберись внутрь.':!G.safeOpen?'Найди сейф, забирай посылки. Прячься за стеллажами.':'Добыча у тебя. Уходи через входную дверь!';
+  if(hi)hi.innerHTML=G.hint?`Рядом: ${G.hint.t}. Нажми «Действие»`:'&nbsp;';
+}
+function hCaught(why){const G=HG;if(G.over)return;G.over=true;G.win=false;G.why=why;G.end=0;beep(120,.5);}
+function hUpdateEnd(dt){
+  const G=HG;G.end+=dt;G.fx.forEach(f=>{f.t+=dt;f.y-=dt*.7;});
+  if(G.end<(G.win?.5:1.1)||G.done)return;G.done=true;G.off();
+  const {n,t}=G,d=heistLoad(n);
+  if(G.win&&G.loot>0){
+    const ghost=G.maxAl<40,pay=Math.round(G.loot*(ghost?1.2:1));d.loot+=pay;d.wins++;heistSave(n,d);confetti(60);
+    screen(`<h2>Дело сделано</h2><p>Ты вышел из «${t.name}» с добычей <b>${G.loot} ₽</b>${ghost?` и бонусом за чистую работу: итого <b>${pay} ₽</b>`:''}.</p><p>${ghost?'Тебя почти не заметили.':'Охрана была на взводе, но ты ушёл.'}</p><p>Всего добыто: <b>${d.loot} ₽</b></p><button id="again">Ещё одно дело</button><button class="ghost" id="back">← К файлам</button>`);
+  }else if(G.win){
+    screen(`<h2>Пусто</h2><p>Ты ушёл ни с чем. Зато не попался.</p><button id="again">Ещё одно дело</button><button class="ghost" id="back">← К файлам</button>`);
+  }else{
+    d.caught++;heistSave(n,d);
+    screen(`<h2>Тебя поймали</h2><p>${G.why}. Всё, что успел собрать (${G.loot} ₽), пропало.</p><button id="again">Попробовать снова</button><button class="ghost" id="back">← К файлам</button>`);
+  }
+  HG=null;$('again').onclick=()=>heist(n);$('back').onclick=()=>files('heist');
+}
+function hDraw(){
+  const G=HG,c=G.ctx,T=24,p=G.p;
+  c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,360,264);
+  // пол, улица, стены
+  for(let r=0;r<11;r++)for(let q=0;q<15;q++){
+    const ch=G.grid[r][q],x=q*T,y=r*T;
+    if(r>=8){c.fillStyle=r===9?'#232846':'#1b2040';c.fillRect(x,y,T,T);}
+    else if(ch==='#'){c.fillStyle='#0b0f26';c.fillRect(x,y,T,T);c.fillStyle='#1b2350';c.fillRect(x+1,y+1,T-2,T-5);c.fillStyle='#2a3470';c.fillRect(x+1,y+1,T-2,3);}
+    else{c.fillStyle=(q+r)%2?'#2a3260':'#252c56';c.fillRect(x,y,T,T);}
+  }
+  c.fillStyle='#ffffff14';for(let i=0;i<30;i++)c.fillRect((i*53)%352,192+(i*37)%70,3,2);
+  c.strokeStyle='#e9d98a55';c.setLineDash([10,8]);c.beginPath();c.moveTo(0,228);c.lineTo(360,228);c.stroke();c.setLineDash([]);
+  // фургон на улице
+  c.fillStyle='#4a5070';c.beginPath();c.roundRect(12,206,64,34,6);c.fill();c.fillStyle='#8da0c8';c.fillRect(54,210,18,26);c.fillStyle='#2a2f4a';c.fillRect(16,210,34,26);c.fillStyle='#ff5d9e';c.fillRect(20,220,26,6);
+  c.fillStyle='#fdf2b0';c.fillRect(75,212,3,6);c.fillRect(75,228,3,6);
+  // фонарь у двери
+  const lg=c.createRadialGradient(180,194,0,180,194,60);lg.addColorStop(0,'#ffe89a55');lg.addColorStop(1,'#ffe89a00');c.fillStyle=lg;c.fillRect(100,140,160,124);
+  // предметы
+  G.grid.forEach((row,r)=>row.forEach((ch,q)=>{
+    const x=q*T,y=r*T;
+    if(ch==='r'){c.fillStyle='#4a3420';c.fillRect(x+1,y+2,T-2,T-3);c.fillStyle='#6b4a2a';c.fillRect(x+1,y+2,T-2,4);[[3,8,8,6,'#d9a66a'],[13,8,8,6,'#c99a60'],[4,15,7,6,'#c99a60'],[13,15,8,6,'#e8c88f']].forEach(b=>{c.fillStyle=b[4];c.fillRect(x+b[0],y+b[1],b[2],b[3]);});}
+    if(ch==='T'){c.fillStyle='#0b0f26';c.fillRect(x+3,y+4,18,14);c.fillStyle=G.camOff>0?'#3fb06a':'#2c7ae0';c.fillRect(x+5,y+6,14,10);c.fillStyle='#555f7a';c.fillRect(x+9,y+18,6,3);}
+    if(ch==='V'){c.fillStyle='#2a2f45';c.fillRect(x+2,y+2,20,20);c.fillStyle=G.safeOpen?'#10142a':'#8d97ad';c.fillRect(x+4,y+4,16,16);if(!G.safeOpen){c.fillStyle='#ffd23f';c.beginPath();c.arc(x+12,y+12,4,0,7);c.fill();c.fillStyle='#333';c.fillRect(x+11,y+8,2,4);}}
+    if(ch==='D'||ch==='d'){const open=G.doors[ch];c.fillStyle=open?'#3a2a18':'#8a5a2c';c.fillRect(x,y+(ch==='D'?6:0),T,open?4:12);if(!open){c.fillStyle='#ffd23f';c.fillRect(x+9,y+(ch==='D'?9:3),6,6);}}
+  }));
+  G.parcels.forEach(b=>{if(b.got)return;const x=b.x*T,y=b.y*T,s=1+Math.sin(G.time*4+x)*.06;c.save();c.translate(x,y);c.scale(s,s);c.fillStyle='#ffd23f33';c.beginPath();c.arc(0,0,13,0,7);c.fill();c.fillStyle='#c99a60';c.fillRect(-8,-7,16,14);c.fillStyle='#e8c88f';c.fillRect(-2,-7,4,14);c.fillStyle='#fff';c.fillRect(2,0,5,4);c.restore();});
+  // конусы камер и охраны
+  const cone=(ox,oy,face,half,range,col)=>{
+    const pts=[[ox,oy]];for(let i=0;i<=20;i++){const a=face-half+i/20*half*2;let d=0;const cx=Math.cos(a),cy=Math.sin(a);while(d<range){d+=.12;if(hSolid(ox+cx*d,oy+cy*d))break;}pts.push([ox+cx*d,oy+cy*d]);}
+    const g=c.createRadialGradient(ox*T,oy*T,0,ox*T,oy*T,range*T);g.addColorStop(0,col+'88');g.addColorStop(1,col+'11');c.fillStyle=g;c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0]*T,q[1]*T):c.moveTo(q[0]*T,q[1]*T));c.fill();
+  };
+  G.guards.forEach(g=>{if(g.stun<=0)cone(g.x,g.y,g.face,34*Math.PI/180,4.6,g.mode==='chase'?'#ff4d5e':'#ffe27a');});
+  G.cams.forEach(m=>{if(!G.camOff)cone(m.x,m.y,m.face,26*Math.PI/180,6,'#ff5d5d');c.save();c.translate(m.x*T,m.y*T);c.rotate(m.face);c.fillStyle=G.camOff>0?'#6b7390':'#e0453f';c.beginPath();c.roundRect(-5,-4,12,8,2);c.fill();c.fillStyle='#fff';c.fillRect(4,-2,3,4);c.restore();});
+  // охрана
+  const person=(x,y,face,w,body,head,hat,bag,extra)=>{
+    c.save();c.translate(x*T,y*T);c.fillStyle='#0006';c.beginPath();c.ellipse(1,3,8,6,0,0,7);c.fill();c.rotate(face);
+    if(bag){c.fillStyle='#8a5a2c';c.fillRect(-10,-5,6,10);}
+    c.fillStyle=body;c.beginPath();c.ellipse(0,0,5,9,0,0,7);c.fill();
+    c.fillStyle=head;c.beginPath();c.arc(1,0,5.5,0,7);c.fill();
+    c.fillStyle=hat;c.beginPath();c.arc(0,0,5.6,Math.PI*.55,Math.PI*1.45);c.fill();
+    if(extra==='mask'){c.fillStyle='#111';c.fillRect(2,-4,4,8);c.fillStyle='#fff';c.fillRect(4,-3,1.6,2);c.fillRect(4,1,1.6,2);}
+    if(extra==='cap'){c.fillStyle=hat;c.fillRect(4,-4,4,8);}
+    c.fillStyle=head;const sw=Math.sin(w)*2;c.beginPath();c.arc(4+sw,-9,2.2,0,7);c.arc(4-sw,9,2.2,0,7);c.fill();
+    c.restore();
+  };
+  G.guards.forEach(g=>{person(g.x,g.y,g.face,G.time*6,'#2c3a78','#eab48c','#1a2250',false,'cap');if(g.stun>0){c.fillStyle='#fff';c.font='800 14px sans-serif';c.textAlign='center';c.fillText('?',g.x*T,g.y*T-14);c.fillStyle='#cfd5e866';c.beginPath();c.arc(g.x*T,g.y*T,16+Math.sin(G.time*5)*2,0,7);c.fill();}
+    else if(g.mode==='chase'){c.fillStyle='#ff4d5e';c.font='800 16px sans-serif';c.textAlign='center';c.fillText('!',g.x*T,g.y*T-14);}});
+  person(p.x,p.y,p.f,p.w,'#23262f','#c89a78','#111',G.loot>0,'mask');
+  // дым и тексты
+  G.fx.forEach(f=>{c.globalAlpha=Math.max(0,1-f.t/1.4);c.fillStyle=f.color;c.strokeStyle='#000a';c.lineWidth=3;c.font='800 11px sans-serif';c.textAlign='center';c.strokeText(f.text,f.x*T,f.y*T-10);c.fillText(f.text,f.x*T,f.y*T-10);c.globalAlpha=1;});
+  // ночь и тревога
+  const v=c.createRadialGradient(180,132,60,180,132,230);v.addColorStop(0,'#05081900');v.addColorStop(1,'#050819aa');c.fillStyle=v;c.fillRect(0,0,360,264);
+  if(G.alert>35||G.over&&!G.win){c.fillStyle=`rgba(255,40,70,${G.over&&!G.win?.35:Math.min(.28,(G.alert-35)/200)*(.7+.3*Math.sin(G.time*10))})`;c.fillRect(0,0,360,264);}
 }
 function backstory(n){
   saveKey=slotKey('story',n);const v=load();
